@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202611291737';</script>
+<script>window.CT_BUILD='v202611292228';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -958,14 +958,15 @@ let ALL_CARDS=[
   // ── SHB MC Cashback (firstCatOnly; 2 nhóm cap; tổng max 500K/kỳ) ──
   {id:"shb-7936",name:"SHB MC Cashback",network:"MC",last4:"7936",cardNum:"533398****7936",stmtDay:5,dueDay:20,color:"#E4002B",
     cashbackCategories:[
-      {category:"Siêu thị",rate:.05,maxCashback:300000,maxSpend:6000000},
-      {category:"Bảo hiểm",rate:.05,maxCashback:300000,maxSpend:6000000},
-      {category:"Thời trang",rate:.05,maxCashback:300000,maxSpend:6000000},
-      {category:"Giáo dục",rate:.05,maxCashback:500000,maxSpend:10000000},
-      {category:"Y tế",rate:.05,maxCashback:500000,maxSpend:10000000}
+      {"category": "Siêu thị", "rate": 0.05, "maxCashback": 300000, "maxSpend": 6000000, "hiRate": 0.1, "hiMaxCashback": 600000, "hiMaxSpend": 6000000},
+      {"category": "Giáo dục", "rate": 0.05, "maxCashback": 500000, "maxSpend": 10000000, "hiRate": 0.1, "hiMaxCashback": 1000000, "hiMaxSpend": 10000000},
+      {"category": "Bảo hiểm", "rate": 0.05, "maxCashback": 300000, "maxSpend": 6000000, "hiRate": 0.1, "hiMaxCashback": 600000, "hiMaxSpend": 6000000},
+      {"category": "Y tế", "rate": 0.05, "maxCashback": 500000, "maxSpend": 10000000, "hiRate": 0.1, "hiMaxCashback": 1000000, "hiMaxSpend": 10000000},
+      {"category": "Thời trang", "rate": 0.05, "maxCashback": 300000, "maxSpend": 6000000, "hiRate": 0.1, "hiMaxCashback": 600000, "hiMaxSpend": 6000000}
     ],
-    minSpend:0,firstCatOnly:true,
-    note:"Chọn 1 lĩnh vực/kỳ (theo GD đầu tiên, đổi áp dụng kỳ sau). Nhóm Siêu thị/Bảo hiểm/Thời trang max 300K; nhóm Giáo dục/Y tế max 500K; tổng tối đa 500K/kỳ",
+    minSpend:0,firstCatOnly:true,tierThreshold:50000000,sharedMaxCashback:500000,hiSharedMaxCashback:1000000,
+    excludeMcc:["4812", "4814", "4816", "4829", "4899", "4900", "5172", "5271", "5541", "5542", "5816", "5818", "5983", "6010", "6011", "6050", "6051", "6211", "6513", "6530", "6538", "7311", "7800", "7801", "7802", "7995", "9754"],
+    note:"Thể lệ từ kỳ sao kê 05/11/2026: chọn 1 trong 5 nhóm (Siêu thị/Giáo dục/Bảo hiểm/Y tế/Thời trang) trên SHB SAHA, đổi có hiệu lực nếu trước ngày sao kê 2 ngày (ngày 03). Tổng chi hợp lệ kỳ <50tr: nhóm chọn 5%, tối đa 500K/kỳ (Siêu thị/BH/TT tối đa 300K); ≥50tr: 10%, tối đa 1tr/kỳ (Siêu thị/BH/TT tối đa 600K). Nhóm khác 0,3% (app không tính). Điểm 1đ=1đ, tối thiểu 100K/kỳ mới cộng vào Quỹ (chưa đủ thì cộng dồn kỳ sau), hiệu lực 12 tháng. Không tính: QR, thanh toán hóa đơn/nạp ĐT, trả góp, xăng dầu, viễn thông, điện nước… App: chọn nhóm của kỳ ở mục chọn lĩnh vực trên trang thẻ (mặc định theo GD đầu tiên).",
     annualFee:800000,afNext:"2027-07",afWaive:"60tr/năm"},
 
 
