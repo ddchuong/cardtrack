@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202611292228';</script>
+<script>window.CT_BUILD='v202611292302';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -908,11 +908,18 @@ let ALL_CARDS=[
   // ── HSBC Live+ (calendar month) ──
   {id:"hsbc-3008",name:"HSBC Live+",network:"Visa",last4:"3008",cardNum:"437841****3008",stmtDay:4,dueDay:27,color:"#C8102E",
     cashbackCategories:[
-      {category:"Ẩm thực",rate:.06,maxCashback:200000,maxSpend:3333333},
-      {category:"Thời trang",rate:.06,maxCashback:200000,maxSpend:3333333}
+      {"category": "Ẩm thực", "rate": 0.06, "maxCashback": 200000, "maxSpend": 3333333, "label": "Ẩm thực (MCC 5812/5813/5814)"},
+      {"category": "Thời trang", "rate": 0.06, "maxCashback": 200000, "maxSpend": 3333333, "label": "Mua sắm – thời trang, giày, túi"},
+      {"category": "Online", "rate": 0.06, "maxCashback": 200000, "maxSpend": 3333333, "label": "Mua sắm – sàn TMĐT (MCC 5262)"},
+      {"category": "Mua sắm", "rate": 0.06, "maxCashback": 200000, "maxSpend": 3333333, "label": "Mua sắm – bách hoá/department store (5311/5399)"},
+      {"category": "Beauty", "rate": 0.06, "maxCashback": 200000, "maxSpend": 3333333, "label": "Mua sắm – mỹ phẩm (5977)"},
+      {"category": "Điện máy", "rate": 0.06, "maxCashback": 200000, "maxSpend": 3333333, "label": "Mua sắm – điện thoại (MCC 4812)"},
+      {"category": "Giải trí", "rate": 0.01, "maxCashback": 99999999, "maxSpend": 9999999999, "uncapped": true, "label": "Giải trí (phim, Netflix, Spotify…) 1% không giới hạn"}
     ],
-    minSpend:0,sharedMaxCashback:200000,calendarMonth:true,note:"Max 200K chung Ẩm thực & Thời trang; chu kỳ tháng lịch",
-    annualFee:800000,afNext:"2027-03",afWaive:"Deal with bank (Alo)"},
+    minSpend:0,sharedMaxCashback:200000,sharedCats:["Ẩm thực", "Thời trang", "Online", "Mua sắm", "Beauty", "Điện máy"],calendarMonth:true,
+    excludeMcc:["5411", "4111", "6012", "7801"],
+    note:"Thể lệ hiệu lực 06/03/2026: Ẩm thực (5812/5813/5814) + Mua sắm (5137, 5262, 5311, 5399, 5611, 5621, 5651, 5655, 5661, 5691, 5948, 5977, 4812) 6% (8% nếu có lương ≥10tr/tháng chuyển về HSBC), tối đa 200K/tháng CHUNG cho cả 2 hạng mục, tính theo tháng dương lịch. Giải trí 1% không giới hạn; khác 0,3% (app không tính). Không hoàn: siêu thị 5411, vận tải 4111, 6012, 7801, ví điện tử (MoMo, ZaloPay, VNPay, Ngân Lượng/Alepay…), thanh toán hoá đơn, trả góp. Ẩm thực 5811 KHÔNG thuộc danh sách. CB ghi có ngày làm việc sau ngày chốt sao kê.",
+    annualFee:880000,afNext:"2027-03",afWaive:"Deal with bank (Alo)"},
 
   // ── Sacombank Uniq 4499 ──
   {id:"sacom-4499",name:"Sacom Uniq (C)",network:"Visa",last4:"4499",cardNum:"436438****4499",stmtDay:5,dueDay:27,color:"#0054A4",
@@ -1517,7 +1524,8 @@ function maxCardCb(card){
   const smax=(pOn&&card.promoSharedMax!=null)?card.promoSharedMax:(card.hiSharedMaxCashback||card.sharedMaxCashback);
   const inShared=smax?(card.sharedCats||card.cashbackCategories.map(c=>c.category)):[];
   let t=smax||0;
-  card.cashbackCategories.forEach(x=>{if(!inShared.includes(x.category))t+=((pOn&&x.promoMaxCashback!=null)?x.promoMaxCashback:(x.hiMaxCashback||x.maxCashback))});
+  card.cashbackCategories.forEach(x=>{if(x.uncapped)return;  // nhóm không giới hạn (vd Giải trí 1% HSBC) không cộng vào "CB tối đa"
+    if(!inShared.includes(x.category))t+=((pOn&&x.promoMaxCashback!=null)?x.promoMaxCashback:(x.hiMaxCashback||x.maxCashback))});
   return t;
 }
 // Estimate marginal cashback for spending `amt` in `cat` on `card` right now
