@@ -4453,10 +4453,10 @@ function cbMonthlyData(cards,nMonths){
       const ce=cy.end,mk=ce.getFullYear()+"-"+String(ce.getMonth()+1).padStart(2,"0"),m=byKey[mk];if(!m)return;
       const tx=cycleTxnsByKey(c,cy.key);const est=tx.length?Math.max(calcTotalCb(c,tx),0):0;
       const act=cbActualOf(c,cy.key);
-      if(!est&&act==null)return;
+      if(!tx.length&&act==null)return;
       const sp=tx.reduce((a,t)=>a+t.amount,0);m.sp=(m.sp||0)+sp;
       m.est+=est;if(act!=null)m.act+=act;else m.estNo+=est;
-      m.rows.push({card:c,est,act,sp,label:cy.label});
+      m.rows.push({card:c,est,act,sp,label:cy.label,n:tx.length,endKey:toLocalDateStr(cy.end)});
     });
   });
   return months;
@@ -4508,49 +4508,30 @@ function cbMonthlyChart(cards){
   return box;
 }
 function tx2HistoryBranch(w){
-  {const cs=selectedCards().filter(c=>state.filterCard==="all"||c.id===state.filterCard);if(cs.length)w.appendChild(cbMonthlyChart(cs));}
-  const hist=state.history||[];
-  if(!hist.length){w.appendChild(tx2Empty("📊","Chưa có lịch sử CB","Tự lưu khi giao dịch qua kỳ sao kê mới"));return}
-  const rows=hist.filter(x=>state.filterCard==="all"||x.cardId===state.filterCard);
-  if(!rows.length){
-    w.appendChild(tx2Empty("🔎","Không có lịch sử khớp thẻ đang chọn","Thử chọn lại thẻ ở bộ lọc phía trên",
-      ()=>{tx2Close();setState({filterCard:"all"})}));
-    return;
-  }
-
-  // ── 4.4: khối tóm tắt trạng thái ghi có — số lớn nhất của nhánh này ──
-  // (Bỏ khối "CB đang chờ ghi có" — anh không theo dõi CB thực nhận, chỉ xem CB ước tính theo GD)
-
-  // Summary bar: chi + CB — ưu tiên hiện CB THỰC NHẬN nếu đã nhập đủ, không thì hiện ước tính
-  let tSp=0,tCbEst=0,tCbAct=0,anyAct=false;
-  rows.forEach(x=>{
-    tSp+=x.spend;
-    const card=!x.orphan&&ALL_CARDS.find(c=>c.id===x.cardId);
-    // Ưu tiên tính lại "sống" từ cycleTxnsByKey (đúng khi công thức CB đổi sau này); nếu GD của
-    // kỳ đó đã bị dọn khỏi kho lưu trữ (quá ARCHIVE_MONTHS) thì rơi về số đã chốt lúc lưu (x.cb).
-    const haveLive=card&&cycleTxnsByKey(card,x.cycleStart).length>0;
-    const v=haveLive?cbVariance(card,x.cycleStart):null;
-    tCbEst+=haveLive?v.est:(x.cb||0);
-    const actual=card?cbActualOf(card,x.cycleStart):null;
-    if(actual!=null){tCbAct+=actual;anyAct=true}
-  });
-  // (Bỏ thanh tổng "Chi … · CB …" của TOÀN BỘ lịch sử — đặt ngay dưới biểu đồ dễ hiểu nhầm là của tháng đang chọn.
-  //  Tổng chi + CB giờ hiện ở từng tiêu đề tháng bên dưới, và ở khung chi tiết khi bấm cột biểu đồ.)
-
-  const byMonth={};
-  // Nhóm theo THÁNG KẾT THÚC kỳ (tháng sao kê) — khớp với biểu đồ phía trên
-  const endMonth=x=>{const c=!x.orphan&&ALL_CARDS.find(cc=>cc.id===x.cardId);
-    if(!c)return x.month;const ce=cycleEndOf(c,parseLocalDate(x.cycleStart));return ce.getFullYear()+"-"+String(ce.getMonth()+1).padStart(2,"0")};
-  rows.forEach(x=>{const k=endMonth(x);(byMonth[k]=byMonth[k]||[]).push(x)});
-  Object.keys(byMonth).sort((a,b)=>b.localeCompare(a)).forEach(m=>{
-    const [yy,mm]=m.split("-");
-    let mSp=0,mCb=0;
-    byMonth[m].forEach(x=>{mSp+=x.spend;const c=!x.orphan&&ALL_CARDS.find(cc=>cc.id===x.cardId);
-      const live=c&&cycleTxnsByKey(c,x.cycleStart).length>0;mCb+=live?Math.max(calcTotalCb(c,cycleTxnsByKey(c,x.cycleStart)),0):(x.cb||0)});
+  // Biểu đồ + danh sách dùng CHUNG một nguồn (cbMonthlyData) → số của tháng luôn khớp nhau.
+  // Gồm cả kỳ ĐANG CHẠY (trước đây danh sách chỉ lấy kỳ đã chốt trong state.history nên lệch với biểu đồ).
+  const cs=selectedCards().filter(c=>state.filterCard==="all"||c.id===state.filterCard);
+  if(!cs.length){w.appendChild(tx2Empty("📊","Chưa theo dõi thẻ nào","Chọn thẻ để xem lịch sử cashback"));return}
+  w.appendChild(cbMonthlyChart(cs));
+  const today=toLocalDateStr(new Date());
+  const data=cbMonthlyData(cs,_cbChartN).filter(m=>m.rows.some(r=>r.n>0)).reverse();
+  if(!data.length){w.appendChild(tx2Empty("📊","Chưa có giao dịch","Nhập giao dịch để app tính cashback theo tháng"));return}
+  data.forEach(m=>{
+    const [yy,mm]=m.key.split("-");
     w.appendChild(h("div",{className:"hist-month",style:{display:"flex",justifyContent:"space-between",gap:"8px",flexWrap:"wrap"}},
       h("span",null,`Tháng ${+mm}/${yy}`),
-      h("span",{style:{fontWeight:"600",fontSize:"12px"}},`chi ${fmtK(mSp)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(mCb)}₫`))));
-    byMonth[m].sort((a,b)=>b.cb-a.cb).forEach(x=>w.appendChild(tx2HistRow(x)));
+      h("span",{style:{fontWeight:"600",fontSize:"12px"}},`chi ${fmtK(m.sp||0)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(m.est)}₫`))));
+    m.rows.filter(r=>r.n>0).sort((a,b)=>b.est-a.est||b.sp-a.sp).forEach(r=>{
+      const running=r.endKey>=today;
+      w.appendChild(h("div",{className:"tx2-hrow"},h("div",{className:"hist-row"},
+        h("div",{style:{minWidth:0}},
+          h("div",{style:{fontWeight:700,fontSize:"14px",display:"flex",alignItems:"center",gap:"5px",flexWrap:"wrap"}},
+            `${r.card.name} ••${r.card.last4}`,running?h("span",{className:"badge badge-muted"},"đang chạy"):null),
+          h("div",{style:{fontSize:"var(--t-meta)",color:"var(--text3)"}},`Kỳ ${r.label} · ${r.n} GD`)),
+        h("div",{style:{textAlign:"right",flexShrink:0}},
+          h("div",{className:"mono",style:{fontWeight:800}},money(r.sp)),
+          h("div",{className:"mono",style:{fontSize:"13px",color:"var(--green)"}},"CB ước tính "+fmtK(r.est))))));
+    });
   });
 }
 function tx2HistRow(x){
