@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202611301306';</script>
+<script>window.CT_BUILD='v202611301314';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -4442,7 +4442,7 @@ function renderTxnTab(){
 // ═══ Biểu đồ cashback theo tháng (12 tháng gần nhất) ═══
 // Mỗi kỳ của mỗi thẻ được xếp vào THÁNG KẾT THÚC kỳ (tháng sao kê). Cột xanh = CB thực nhận (đã nhập),
 // phần mờ = CB ước tính của các kỳ CHƯA nhập thực nhận; vạch ngang = tổng ước tính của tháng.
-let _cbChartSel=null;
+let _cbChartSel=null,_cbChartN=6;   // mặc định 6 tháng, chọn được 12
 function cbMonthlyData(cards,nMonths){
   const now=new Date(),months=[];
   for(let i=nMonths-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);
@@ -4454,8 +4454,9 @@ function cbMonthlyData(cards,nMonths){
       const tx=cycleTxnsByKey(c,cy.key);const est=tx.length?Math.max(calcTotalCb(c,tx),0):0;
       const act=cbActualOf(c,cy.key);
       if(!est&&act==null)return;
+      const sp=tx.reduce((a,t)=>a+t.amount,0);m.sp=(m.sp||0)+sp;
       m.est+=est;if(act!=null)m.act+=act;else m.estNo+=est;
-      m.rows.push({card:c,est,act,label:cy.label});
+      m.rows.push({card:c,est,act,sp,label:cy.label});
     });
   });
   return months;
@@ -4463,7 +4464,7 @@ function cbMonthlyData(cards,nMonths){
 // Theo dõi CB thực nhận (Đối chiếu, nhập CB thực nhận) — TẮT: anh chỉ cần CB ước tính theo giao dịch đã nhập
 const CB_TRACK_ACTUAL=false;
 function cbMonthlyChart(cards){
-  const data=cbMonthlyData(cards,12);
+  const data=cbMonthlyData(cards,_cbChartN);
   const maxV=Math.max(1,...data.map(m=>m.est));
   const W=340,H=170,padL=4,padB=18,padT=16,bw=(W-padL)/data.length;
   const NS="http://www.w3.org/2000/svg";
@@ -4479,9 +4480,9 @@ function cbMonthlyChart(cards){
     g.appendChild(el("rect",{x:padL+i*bw,y:0,width:bw,height:H,fill:sel?"var(--bg3)":"transparent"}));
     if(m.est>0){
       g.appendChild(el("rect",{x,y:y(m.est),width:w,height:Math.max((H-padB)-y(m.est),0),rx:2,fill:"var(--green)",opacity:m.key===curKey?".45":"1"}));
-      const v=el("text",{x:padL+i*bw+bw/2,y:y(m.est)-3,"text-anchor":"middle","font-size":"8",fill:"var(--text2)"});v.textContent=short(m.est);g.appendChild(v);
+      const v=el("text",{x:padL+i*bw+bw/2,y:y(m.est)-3,"text-anchor":"middle","font-size":_cbChartN>6?"8":"10",fill:"var(--text2)"});v.textContent=short(m.est);g.appendChild(v);
     }
-    const t=el("text",{x:padL+i*bw+bw/2,y:H-5,"text-anchor":"middle","font-size":"9",fill:sel?"var(--text)":"var(--text3)"});t.textContent=m.label;g.appendChild(t);
+    const t=el("text",{x:padL+i*bw+bw/2,y:H-5,"text-anchor":"middle","font-size":_cbChartN>6?"9":"10",fill:sel?"var(--text)":"var(--text3)"});t.textContent=m.label;g.appendChild(t);
     g.addEventListener("click",()=>{_cbChartSel=sel?null:m.key;render()});
     svg.appendChild(g);
   });
@@ -4490,15 +4491,17 @@ function cbMonthlyChart(cards){
   const box=h("div",{className:"card-note",style:{margin:"0 0 12px"}},
     h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"8px",flexWrap:"wrap"}},
       h("div",{style:{fontWeight:"700"}},"💰 Cashback theo tháng"),
-      h("div",{className:"hint"},"12 tháng ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫"),avg?" · TB "+fmtK(avg)+"₫/tháng":"")),
+      h("div",{style:{display:"flex",gap:"4px"}},...[6,12].map(n=>h("button",{className:"chip"+(_cbChartN===n?" sel":""),style:{padding:"2px 10px",fontSize:"12px"},
+        onClick:()=>{_cbChartN=n;_cbChartSel=null;render()}},n+" tháng")))),
+    h("div",{className:"hint",style:{margin:"2px 0 4px"}},_cbChartN+" tháng ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫"),avg?" · TB "+fmtK(avg)+"₫/tháng":""),
     svg,
     h("div",{className:"hint",style:{fontSize:"11px"}},"Tính từ giao dịch đã nhập, theo tháng kết thúc kỳ sao kê. Cột mờ = tháng hiện tại (chưa hết). Bấm vào cột để xem từng thẻ."));
   const m=data.find(x=>x.key===_cbChartSel);
   if(m){
     const d=h("div",{style:{marginTop:"8px",borderTop:"1px solid var(--border)",paddingTop:"6px"}},
-      h("div",{style:{fontWeight:"600",fontSize:"13px"}},`Tháng ${m.key.slice(5)}/${m.key.slice(0,4)}: ${fmtK(m.est)}₫`));
+      h("div",{style:{fontWeight:"600",fontSize:"13px"}},`Tháng ${m.key.slice(5)}/${m.key.slice(0,4)}: chi ${fmtK(m.sp||0)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(m.est)}₫`)));
     m.rows.filter(r=>r.est>0).sort((a,b)=>b.est-a.est).forEach(r=>d.appendChild(h("div",{className:"hint",style:{fontSize:"12px",display:"flex",justifyContent:"space-between",gap:"8px"}},
-      h("span",null,r.card.name+" ("+r.label+")"),h("b",{style:{color:"var(--green)"}},fmtK(r.est)+"₫"))));
+      h("span",null,r.card.name+" ("+r.label+")"),h("span",null,h("span",{style:{color:"var(--text3)"}},"chi "+fmtK(r.sp||0)+" · "),h("b",{style:{color:"var(--green)"}},fmtK(r.est)+"₫")))));
     if(!m.rows.some(r=>r.est>0))d.appendChild(h("div",{className:"hint"},"Không có cashback"));
     box.appendChild(d);
   }
@@ -4531,14 +4534,22 @@ function tx2HistoryBranch(w){
     const actual=card?cbActualOf(card,x.cycleStart):null;
     if(actual!=null){tCbAct+=actual;anyAct=true}
   });
-  w.appendChild(h("div",{className:"summary-bar"},h("span",null,`Chi ${money(tSp)}`),
-    h("span",{style:{color:"var(--green)",fontWeight:"800"}},anyAct?`CB thực +${money(tCbAct)}`:`CB ước tính +${money(tCbEst)}`)));
+  // (Bỏ thanh tổng "Chi … · CB …" của TOÀN BỘ lịch sử — đặt ngay dưới biểu đồ dễ hiểu nhầm là của tháng đang chọn.
+  //  Tổng chi + CB giờ hiện ở từng tiêu đề tháng bên dưới, và ở khung chi tiết khi bấm cột biểu đồ.)
 
   const byMonth={};
-  rows.forEach(x=>{(byMonth[x.month]=byMonth[x.month]||[]).push(x)});
+  // Nhóm theo THÁNG KẾT THÚC kỳ (tháng sao kê) — khớp với biểu đồ phía trên
+  const endMonth=x=>{const c=!x.orphan&&ALL_CARDS.find(cc=>cc.id===x.cardId);
+    if(!c)return x.month;const ce=cycleEndOf(c,parseLocalDate(x.cycleStart));return ce.getFullYear()+"-"+String(ce.getMonth()+1).padStart(2,"0")};
+  rows.forEach(x=>{const k=endMonth(x);(byMonth[k]=byMonth[k]||[]).push(x)});
   Object.keys(byMonth).sort((a,b)=>b.localeCompare(a)).forEach(m=>{
     const [yy,mm]=m.split("-");
-    w.appendChild(h("div",{className:"hist-month"},`Tháng ${+mm}/${yy}`));
+    let mSp=0,mCb=0;
+    byMonth[m].forEach(x=>{mSp+=x.spend;const c=!x.orphan&&ALL_CARDS.find(cc=>cc.id===x.cardId);
+      const live=c&&cycleTxnsByKey(c,x.cycleStart).length>0;mCb+=live?Math.max(calcTotalCb(c,cycleTxnsByKey(c,x.cycleStart)),0):(x.cb||0)});
+    w.appendChild(h("div",{className:"hist-month",style:{display:"flex",justifyContent:"space-between",gap:"8px",flexWrap:"wrap"}},
+      h("span",null,`Tháng ${+mm}/${yy}`),
+      h("span",{style:{fontWeight:"600",fontSize:"12px"}},`chi ${fmtK(mSp)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(mCb)}₫`))));
     byMonth[m].sort((a,b)=>b.cb-a.cb).forEach(x=>w.appendChild(tx2HistRow(x)));
   });
 }
