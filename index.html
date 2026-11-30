@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202611292302';</script>
+<script>window.CT_BUILD='v202611300841';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -6304,6 +6304,28 @@ function renderMccOut(out,q){
 // ═══ Thêm Shop mới → ref_shops (Supabase, shared) ═══
 let _addShopDraft={name:"",mcc:"",category:""};
 let _addShopMsg={type:"",text:""};
+let _addShopSim=null,_addShopForce=false;   // danh sách shop giống tên + cờ "vẫn thêm mới"
+function addShopSimBox(r){
+  const box=h("div",{style:{marginTop:"12px",padding:"10px 12px",borderRadius:"8px",background:"var(--warnBg)",border:"1px solid var(--warnBorder)"}},
+    h("div",{style:{fontWeight:"700",fontSize:"13px",color:"var(--warn)",marginBottom:"6px"}},`⚠ Có thể "${_addShopDraft.name.trim()}" đã có trong kho:`));
+  _addShopSim.forEach(({shop,why})=>{
+    box.appendChild(h("div",{style:{padding:"6px 0",borderTop:"1px solid var(--border)"}},
+      h("div",{style:{fontSize:"14px",fontWeight:"600"}},shop.name+" — MCC "+shop.mcc+(shop.category?" · "+shop.category:"")),
+      h("div",{className:"hint",style:{fontSize:"12px"}},why+((shop.aliases||[]).length?" · tên khác: "+shop.aliases.join(", "):"")),
+      h("div",{style:{display:"flex",gap:"6px",marginTop:"6px",flexWrap:"wrap"}},
+        h("button",{className:"chip",onClick:()=>{_addShopSim=null;_addShopDraft={name:"",mcc:"",category:""};
+          _addShopMsg={type:"ok",text:'✓ Dùng shop có sẵn "'+shop.name+'" — không thêm mới'};render()}},"Dùng shop này"),
+        h("button",{className:"chip",onClick:async e=>{e.currentTarget.disabled=true;
+          const nm=_addShopDraft.name.trim();const res=await r.addAlias(shop.id,nm);_addShopSim=null;
+          if(res.ok){_addShopMsg={type:"ok",text:'✓ Đã thêm "'+nm+'" làm tên gọi khác của "'+shop.name+'"'};_addShopDraft={name:"",mcc:"",category:""}}
+          else _addShopMsg={type:"err",text:"❌ "+res.err};render()}},"＋ Thêm làm tên gọi khác"))));
+  });
+  box.appendChild(h("div",{style:{display:"flex",gap:"6px",marginTop:"8px"}},
+    h("button",{className:"chip",onClick:()=>{_addShopSim=null;_addShopForce=true;render();
+      setTimeout(()=>{const b=document.getElementById("add-shop-save");if(b)b.click()},0)}},"Vẫn thêm shop mới"),
+    h("button",{className:"chip",onClick:()=>{_addShopSim=null;render()}},"Huỷ")));
+  return box;
+}
 function advAddShop(){
   const w=h("div",{style:{marginTop:"var(--s2)"}});
   const r=window.ctRef;
@@ -6339,9 +6361,14 @@ function advAddShop(){
       color:_addShopMsg.type==="ok"?"var(--accent)":"var(--warn)"}},_addShopMsg.text));
   }
 
+  if(_addShopSim&&_addShopSim.length)w.appendChild(addShopSimBox(r));
   const btnRow=h("div",{style:{display:"flex",gap:"8px",marginTop:"16px"}});
-  const submitBtn=h("button",{style:{flex:"1",padding:"12px",fontSize:"15px",fontWeight:"700",background:"var(--accent)",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"},
+  const submitBtn=h("button",{id:"add-shop-save",style:{flex:"1",padding:"12px",fontSize:"15px",fontWeight:"700",background:"var(--accent)",color:"#fff",border:"none",borderRadius:"8px",cursor:"pointer"},
     onClick:async()=>{
+      // Có shop giống tên? → dừng lại, cho người dùng chọn (dùng shop có sẵn / thêm làm tên gọi khác / vẫn thêm mới)
+      const sim=(r.similarShops&&!_addShopForce)?r.similarShops(_addShopDraft.name):[];
+      if(sim.length){_addShopSim=sim;_addShopMsg={type:"",text:""};render();return}
+      _addShopForce=false;_addShopSim=null;
       submitBtn.disabled=true;submitBtn.textContent="Đang lưu…";
       const res=await r.addShop({name:_addShopDraft.name,mcc:_addShopDraft.mcc,category:_addShopDraft.category});
       submitBtn.disabled=false;submitBtn.textContent="💾 Lưu shop";
@@ -6355,7 +6382,7 @@ function advAddShop(){
       render();
     }},"💾 Lưu shop");
   const clearBtn=h("button",{style:{padding:"12px 16px",fontSize:"15px",background:"var(--bg3)",color:"var(--text2)",border:"1.5px solid var(--border)",borderRadius:"8px",cursor:"pointer"},
-    onClick:()=>{_addShopDraft={name:"",mcc:"",category:""};_addShopMsg={type:"",text:""};render()}},"Xoá");
+    onClick:()=>{_addShopDraft={name:"",mcc:"",category:""};_addShopMsg={type:"",text:""};_addShopSim=null;render()}},"Xoá");
   btnRow.appendChild(submitBtn);btnRow.appendChild(clearBtn);
   w.appendChild(btnRow);
   return w;
@@ -7070,7 +7097,41 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
     }catch(e){return {ok:false,err:String(e&&e.message||e)}}
   }
 
+  // Khoá so khớp: bỏ dấu, chữ thường, chỉ giữ chữ+số ("Three O'clock" = "ThreeOClock" = "three oclock")
+  function shopKey(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/[^a-z0-9]/g,"")}
+  function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+    for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+  // Shop có sẵn giống tên đang thêm: trùng khoá, chứa nhau (≥4 ký tự), hoặc sai khác ≤2 ký tự (tên ≥5 ký tự)
+  function refSimilarShops(name){
+    const k=shopKey(name);if(k.length<3)return [];
+    const out=[];
+    (refRead(REF_KEYS.shops)||[]).forEach(s=>{
+      const keys=[s.name,...(s.aliases||[])].map(shopKey).filter(Boolean);
+      let why=null;
+      for(const x of keys){
+        if(x===k){why="trùng tên";break}
+        if(Math.min(x.length,k.length)>=4&&(x.includes(k)||k.includes(x))){why=why||"tên gần giống";continue}
+        if(Math.min(x.length,k.length)>=5&&lev(x,k)<=2)why=why||"tên gần giống";
+      }
+      if(why)out.push({shop:s,why});
+    });
+    return out.sort((a,b)=>(a.why==="trùng tên"?0:1)-(b.why==="trùng tên"?0:1)).slice(0,5);
+  }
+  // Thêm tên gọi khác vào shop có sẵn (thay vì tạo shop trùng)
+  async function refAddAlias(id,alias){
+    const c=ensureClient();if(!c||!session)return {ok:false,err:"Chưa đăng nhập cloud"};
+    const s=(refRead(REF_KEYS.shops)||[]).find(x=>x.id===id);if(!s)return {ok:false,err:"Không tìm thấy shop"};
+    const al=[...new Set([...(s.aliases||[]),String(alias||"").trim()].filter(Boolean))];
+    try{
+      const res=await c.from("ref_shops").update({aliases:al}).eq("id",id).select();
+      if(res.error)return {ok:false,err:res.error.message||String(res.error)};
+      if(!res.data||!res.data.length)return {ok:false,err:"Không có quyền sửa shop này"};
+      await refPull();return {ok:true};
+    }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+  }
   window.ctRef={
+    similarShops:refSimilarShops,
+    addAlias:refAddAlias,
     getCards:()=>refRead(REF_KEYS.cards)||[],
     getShops:()=>refRead(REF_KEYS.shops)||[],
     getRates:()=>refRead(REF_KEYS.rates)||[],
