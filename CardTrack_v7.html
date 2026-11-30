@@ -92,6 +92,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--f
 
 /* Network badges */
 .net{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;flex-shrink:0;font-family:var(--font-mono)}
+.cb-rate{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:800;color:var(--green);background:var(--greenBg);border:1px solid var(--greenBorder);vertical-align:1px}
 .net-sm{min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;letter-spacing:.2px;font-weight:800;flex-shrink:0;font-family:var(--font-mono)}
 
 /* Select Tab */
@@ -1031,9 +1032,9 @@ let ALL_CARDS=[
   // ── VietinBank Visa Platinum Cashback (BIN 457271993) — số cuối cập nhật sau ──
   {id:"vtb-cashback",name:"VietinBank Visa Cashback",network:"Visa",last4:"xxxx",cardNum:"457271****xxxx",stmtDay:0,dueDay:0,color:"#0A5DA8",
     cashbackCategories:[
-      {"category": "Siêu thị", "rate": 0.06, "maxCashback": 300000, "maxSpend": 5000000, "label": "Siêu thị (MCC 5411) — Combo 1"},
-      {"category": "Online", "rate": 0.03, "maxCashback": 300000, "maxSpend": 10000000, "label": "Thanh toán trực tuyến (mọi GD online) — Combo 1"},
-      {"category": "Bảo hiểm", "rate": 0.05, "maxCashback": 350000, "maxSpend": 7000000, "label": "Bảo hiểm (MCC 6300) — Combo 2"}
+      {"category": "Siêu thị", "rate": 0.06, "maxCashback": 300000, "maxSpend": 5000000, "label": "Siêu thị (MCC 5411) · C1"},
+      {"category": "Online", "rate": 0.03, "maxCashback": 300000, "maxSpend": 10000000, "label": "Thanh toán online · C1"},
+      {"category": "Bảo hiểm", "rate": 0.05, "maxCashback": 350000, "maxSpend": 7000000, "label": "Bảo hiểm (MCC 6300) · C2"}
     ],
     minSpend:5000000,calendarMonth:true,cbUntil:"2026-12-31",combos:[{cats:["Siêu thị","Online"],max:350000},{cats:["Bảo hiểm"],max:350000}],
     excludeMcc:["5944", "5094", "4900", "5541", "5542", "6211", "4829", "6051", "6012", "7995", "7801"],
@@ -1712,7 +1713,7 @@ function renderCbRow(card,ct,cb,shared,ts,detail){
   else foot.push(h("span",null,`Chi thêm `,h("strong",{style:{color:"var(--green)"}},fmtTight(remSpend)),` → +`,h("strong",{style:{color:"var(--green)"}},fmtTight(remCb))));
   return h("div",{className:"cb-row"+(active?"":" off")},
     h("div",{className:"cb-head"},
-      h("span",null,h("span",{className:"cb-cat"},`${cb.label||cat} ${fmtRate(er)}`),...badges),
+      h("span",null,h("span",{className:"cb-cat"},cb.label||cat),h("span",{className:"cb-rate"},fmtRate(er)),...badges),
       h("span",{className:"cb-amt"},`${fmtTight(earned)}${detail?" / ":"/"}${fmtK(capShown)}`)),
     h("div",{className:"bar-track",role:"progressbar","aria-label":`Cashback ${cat}`,"aria-valuenow":Math.round(earned),"aria-valuemin":0,"aria-valuemax":Math.round(capShown)},
       h("div",{className:"bar-fill",style:{width:pct+"%",background:isFull?"var(--green)":"var(--accent)",opacity:(potential>0&&earned<=0)?.4:1}})),
