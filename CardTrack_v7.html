@@ -4423,8 +4423,8 @@ function renderTxnTab(){
   const mIn=h("input",{type:"month","aria-label":"Lọc theo tháng",className:"month-in"+(dimMonth?" tx2-dim":""),
     disabled:dimMonth,onChange:e=>{tx2Close();setState({filterMonth:e.target.value})}});
   mIn.value=state.filterMonth;
-  w.appendChild(h("div",{className:"filter-row"},selC,mIn));
-  if(state.txnView==="history")w.appendChild(h("div",{className:"field-hint",style:{margin:"-6px 0 10px"}},"Lịch sử CB xem theo mọi tháng — bộ lọc tháng không áp dụng ở đây"));
+  // Ô chọn tháng chỉ dùng cho danh sách Giao dịch — ở Lịch sử CB thì ẩn hẳn (biểu đồ đã có chọn 6/12 tháng)
+  w.appendChild(h("div",{className:"filter-row"},selC,state.txnView==="current"?mIn:null));
   if(CB_TRACK_ACTUAL&&state.txnView==="recon")w.appendChild(h("div",{className:"field-hint",style:{margin:"-6px 0 10px"}},"Đối chiếu nhóm theo tháng ghi có dự kiến — bộ lọc tháng không áp dụng ở đây"));
 
   // 2) Segmented Giao dịch / Lịch sử CB / Đối chiếu
