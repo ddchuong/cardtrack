@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612011319';</script>
+<script>window.CT_BUILD='v202612011653';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -1030,7 +1030,7 @@ let ALL_CARDS=[
     annualFee:150000,afNext:"2027-11",afWaive:"Năm đầu miễn phí; từ năm 2 thu 150K (chưa có CT miễn phí theo doanh số)"},
 
   // ── VietinBank Visa Platinum Cashback (BIN 457271993) — số cuối cập nhật sau ──
-  {id:"vtb-cashback",name:"VietinBank Visa Cashback",network:"Visa",last4:"xxxx",cardNum:"457271****xxxx",stmtDay:0,dueDay:0,color:"#0A5DA8",
+  {id:"vtb-cashback",name:"VietinBank Visa Cashback",network:"Visa",last4:"3393",cardNum:"457271****3393",stmtDay:0,dueDay:0,color:"#0A5DA8",
     cashbackCategories:[
       {"category": "Siêu thị", "rate": 0.06, "maxCashback": 300000, "maxSpend": 5000000, "label": "Siêu thị (MCC 5411) · C1"},
       {"category": "Online", "rate": 0.03, "maxCashback": 300000, "maxSpend": 10000000, "label": "Thanh toán online · C1"},
@@ -2444,6 +2444,27 @@ function dupTxn(id){const tx=state.transactions.find(t=>t.id===id);if(!tx)return
 // ═══ ASSETS (4.14) ═══
 const USD_VND=25000;
 function assetFxToVND(v,ccy){if(v==null)return 0;return (ccy==="USD"?v*USD_VND:v)||0}
+// Tự động tái tục sổ tiết kiệm đã đáo hạn (a.auto_roll = "principal" | "both").
+// Cập nhật TẠI CHỖ: dời ngày mở = ngày đáo hạn cũ, tính lại ngày đáo hạn theo kỳ hạn, cộng lãi nếu "both".
+// Lặp nếu đã qua nhiều kỳ. Ghi số lần tái tục vào a.rolls để biết sổ đã quay bao nhiêu vòng.
+function rollMaturedSavings(){
+  const today=toLocalDateStr(new Date());let changed=false;
+  (state.assets||[]).forEach(a=>{
+    if(a.type!=="savings"||!a.auto_roll||!a.tenor||!a.maturity_date)return;
+    let guard=0;
+    while(a.maturity_date&&a.maturity_date<=today&&guard<120){
+      const interest=Math.round(assetExpectedAmount(a)-(+a.amount||0));
+      const newOpen=a.maturity_date;
+      const d=parseLocalDate(newOpen);
+      const newMat=toLocalDateStr(dateOn(d.getFullYear(),d.getMonth()+(+a.tenor),d.getDate()));
+      if(a.auto_roll==="both")a.amount=Math.round((+a.amount||0)+Math.max(interest,0));
+      a.open_date=newOpen;a.maturity_date=newMat;a.rolls=(+a.rolls||0)+1;
+      changed=true;guard++;
+    }
+  });
+  if(changed){try{persist()}catch{}}
+}
+window.rollMaturedSavings=rollMaturedSavings;
 function assetExpectedAmount(a){
   if(a.type!=="savings")return 0;
   const amt=+a.amount||0,rate=(+a.rate_pct||0)/100;
@@ -2694,6 +2715,12 @@ function renderAssetForm(item,type){
       {v:"9",l:"9 tháng"},{v:"12",l:"12 tháng"},{v:"13",l:"13 tháng"},{v:"18",l:"18 tháng"},{v:"24",l:"24 tháng"},{v:"36",l:"36 tháng"}]});
     fld("Ngày đáo hạn"+(a.tenor?" (tự tính, sửa được)":""),"maturity_date",{type:"date"});
     fld("Kiểu trả lãi","interest_type",{select:[{v:"Cuối kỳ",l:"Cuối kỳ"},{v:"Hàng tháng",l:"Hàng tháng"}]});
+    fld("Tự động tái tục khi đáo hạn","auto_roll",{select:[
+      {v:"",l:"Không — chỉ nhắc đáo hạn"},
+      {v:"principal",l:"Tái tục GỐC (lãi rút ra)"},
+      {v:"both",l:"Tái tục GỐC + LÃI (nhập lãi vào sổ)"}]});
+    if(a.auto_roll)w.appendChild(h("div",{className:"hint",style:{marginTop:"4px",fontSize:"12px"}},
+      "Đến ngày đáo hạn, app tự mở kỳ mới cùng kỳ hạn "+(a.tenor?a.tenor+" tháng":"")+(a.auto_roll==="both"?", số gốc kỳ mới = gốc + lãi kỳ trước":", số gốc giữ nguyên")+". Lãi suất có thể khác — anh sửa lại sau khi tái tục."));
   }else if(type==="gold"){
     fld("Số lượng","qty",{type:"number",step:"0.01",ph:"1"});
     fld("Đơn vị","unit",{select:[{v:"chỉ",l:"chỉ"},{v:"lượng",l:"lượng"}],onSet:()=>render()});
@@ -2759,6 +2786,7 @@ function h(tag,attrs,...ch){
 
 function render(){
   purgeOldTxns();
+  try{rollMaturedSavings()}catch(e){}
   if(state.onboarded)materializeDue();
   // Save focus & cursor position
   const ae=document.activeElement;
