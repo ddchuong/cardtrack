@@ -832,7 +832,7 @@ let ALL_CARDS=[
     promoBoost:{from:"2026-12",to:"2099-12"},promoSharedMax:1000000,
     excludeMcc:["4829", "7631", "6050", "6051", "6010", "6011", "6530", "6211", "6538", "7801", "7802", "7995", "9754", "5960", "6513", "7311", "7999", "7399", "5734", "5966", "5967", "5968", "5969", "4900", "4814", "4816", "8999", "4899", "6540"],
     note:"Từ 12/2026: LƯƠNG+ ≥40tr/tháng (chuyển về TCB tháng M → hưởng tháng M+1): Du lịch & Thời trang (gồm làm đẹp/spa/mỹ phẩm/trang sức) 12%; Siêu thị (danh sách chuỗi), Nhà hàng, Chi tiêu trực tuyến 6%; lĩnh vực khác 0.1% (app không tính); tối đa 1.000.000 U-Point/tháng (1 điểm ≈ 1đ). Thẻ chỉ áp dụng cho NHÓM ĐANG CHỌN (đổi 1 lần/ngày trên app TCB) — app giả định anh đã chọn đúng nhóm trước khi quẹt. MCC loại trừ (online & khác): chuyển tiền, rút tiền, chứng khoán, cờ bạc, 5734, 4900, 4814, 4816, 4899, 6513, 7999, 7399, 8999, nạp ví… Đến 11/2026: Du lịch/Thời trang/Giải trí 8%, Online/Ẩm thực 2%, max 500K. PTN 699K từ 15/11/2026.",
-    annualFee:699000,afNext:"2027-01",afWaive:"là Khách hàng Inspire (Priority/Inspire Max miễn trọn đời; hoặc chi 120tr/năm)"},
+    annualFee:699000,afNext:"2027-01",afWaive:"là Khách hàng Inspire (nếu mất hạng: miễn khi chi 120 triệu/năm)"},
 
   // ── VPB JCB Z (thay LPB JCB Ultimate đã bỏ theo dõi) ──
   {id:"vpb-0277",name:"VPB JCB Z",network:"JCB",last4:"0277",cardNum:"356772****0277",stmtDay:27,dueDay:10,color:"#8B0F1F",
@@ -1308,9 +1308,11 @@ function afCycles(card){
   for(let k=n;k>=1;k--){const c=new Date(d.getFullYear(),d.getMonth()-k,1);out.push({key:c.getFullYear()+"-"+_p2(c.getMonth()+1),label:_p2(c.getMonth()+1)+"/"+c.getFullYear()});}
   return out;
 }
-function afSpentTotal(card){const m=(state.afSpend||{})[card.id]||{};return afCycles(card).reduce((s,c)=>s+(+m[c.key]||0),0);}
+function afSpentTotal(card){const m=(state.afSpend||{})[card.id]||{};if(+m._total>0)return +m._total;return afCycles(card).reduce((s,c)=>s+(+m[c.key]||0),0);}
 // Ngưỡng chi tiêu để miễn PTN (parse "50tr/năm"→50tr); trả null nếu điều kiện không theo tiền
-function afWaiveThreshold(card){if(!card.afWaive)return null;const m=card.afWaive.match(/(\d+(?:[.,]\d+)?)\s*tr/i);return m?Math.round(parseFloat(m[1].replace(",","."))*1e6):null;}
+// Miễn PTN theo HẠNG khách hàng (KH Ưu tiên / Inspire / Priority) — không xét doanh số
+function afWaiveMember(card){return !!(card&&card.afWaive&&/^\s*(miễn phí\s*[—-]|là khách hàng|miễn\s*[—-])/i.test(card.afWaive))}
+function afWaiveThreshold(card){if(!card.afWaive||afWaiveMember(card))return null;const m=card.afWaive.match(/(\d+(?:[.,]\d+)?)\s*tr/i);return m?Math.round(parseFloat(m[1].replace(",","."))*1e6):null;}
 let _afSpendSyncTimer=null;
 function setAfSpend(cardId,key,amt){
   const m={...(state.afSpend||{})};m[cardId]={...(m[cardId]||{})};
@@ -1861,6 +1863,34 @@ function afSpendFromTxns(card){
     if(keys.has(mk))out[mk]=(out[mk]||0)+t.amount;
   });
   return out;
+}
+// Chi tiêu hiệu lực từng tháng trong năm PTN: số NHẬP TAY (từ sao kê) ưu tiên; tháng chưa nhập → lấy từ giao dịch đã ghi
+function afSpendEff(card){
+  const m=(state.afSpend||{})[card.id]||{},auto=afSpendFromTxns(card);
+  let total=0,nMan=0,nAuto=0;
+  const rows=afCycles(card).map(cy=>{
+    const man=+m[cy.key]||0,au=Math.max(Math.round(auto[cy.key]||0),0);
+    const v=man>0?man:au;total+=v;if(man>0)nMan++;else if(au>0)nAuto++;
+    return {...cy,man,auto:au,val:v,src:man>0?"tay":(au>0?"GD":"")};
+  });
+  // Tổng nhập tay theo app ngân hàng (vd "MB đã chi 82tr") — nếu có thì dùng thay cho tổng theo tháng
+  const tot=+m._total||0;
+  if(tot>0)return {total:tot,rows,nMan,nAuto,manualTotal:tot};
+  return {total,rows,nMan,nAuto};
+}
+// Trạng thái miễn PTN của 1 thẻ
+function afStatus(card){
+  const d=afNextDate(card),days=d?afDaysUntil(card):null,fee=card.annualFee||0,thr=afWaiveThreshold(card);
+  const eff=afSpendEff(card),spent=eff.total;
+  const monthsLeft=days!=null?Math.max(1,Math.ceil(days/30.4)):null;
+  let kind;
+  if(!fee)kind="free";
+  else if(afWaiveMember(card))kind="member";
+  else if(!thr)kind="nothr";
+  else if(spent>=thr)kind="met";
+  else kind="need";
+  const need=thr?Math.max(thr-spent,0):0;
+  return {d,days,fee,thr,spent,eff,kind,need,perMonth:(kind==="need"&&monthsLeft)?Math.ceil(need/monthsLeft):0,monthsLeft};
 }
 function applyAfAuto(cardId){
   const c=ALL_CARDS.find(x=>x.id===cardId);if(!c)return 0;
@@ -3125,7 +3155,7 @@ function addOneToCal(e){downloadICS([{...e,key:evKeyOf(e)}])}
 function pendingSig(){return pendingCalEvents().map(e=>e.key).sort().join(",")}
 function showCalBanner(){
   if(state.calDismiss==="off")return false;                       // đã bấm ✕ → không hiện nữa
-  if(state.tab==="events"||!pendingCalEvents().length||state.calDismiss===pendingSig())return false;
+  if(state.tab==="alerts"||!pendingCalEvents().length||state.calDismiss===pendingSig())return false;
   try{                                                             // tự ẩn sau 7 ngày kể từ lần đầu hiện
     let f=localStorage.getItem("ct7-calbanner-first");
     if(!f){f=String(Date.now());localStorage.setItem("ct7-calbanner-first",f)}
@@ -3134,14 +3164,13 @@ function showCalBanner(){
   return true;
 }
 function renderCalBanner(){
+  // Gọn: 1 dòng link nhỏ thay cho banner to
   const n=pendingCalEvents().length;
-  return h("div",{className:"cal-banner"},
-    h("span",{style:{fontSize:"18px"}},"🗓️"),
-    h("div",{style:{flex:1,minWidth:0}},
-      h("div",{style:{fontWeight:800,fontSize:"13px"}},`${n} nhắc chưa thêm vào Lịch iPhone`),
-      h("div",{style:{fontSize:"11px",color:"var(--text3)"}},"Có nhắc kỳ mới — thêm vào Lịch để khỏi quên")),
-    h("button",{className:"cal-banner-btn",onClick:()=>{buzz(10);setState({tab:"events",detailCardId:null,calPicker:true,calPick:pendingCalEvents().map(e=>e.key)})}},"Thêm"),
-    h("button",{className:"cal-banner-x","aria-label":"Ẩn vĩnh viễn",onClick:()=>{buzz(6);setState({calDismiss:"off"});showToast("Đã ẩn — vẫn thêm vào Lịch được ở tab Nhắc")}},"✕"));
+  return h("div",{style:{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:"8px",margin:"0 0 8px",fontSize:"12px"}},
+    h("button",{style:{background:"none",border:"none",padding:"2px 0",color:"var(--accent)",fontSize:"12px",fontWeight:"600",cursor:"pointer",textDecoration:"underline"},
+      onClick:()=>{buzz(8);_alView="all";setState({tab:"alerts",detailCardId:null,ptnCardId:null,calPicker:true,calPick:pendingCalEvents().map(e=>e.key)})}},`🗓️ ${n} nhắc chưa thêm vào Lịch iPhone`),
+    h("button",{"aria-label":"Ẩn vĩnh viễn",style:{background:"none",border:"none",padding:"2px 4px",color:"var(--text3)",fontSize:"13px",cursor:"pointer"},
+      onClick:()=>{buzz(6);setState({calDismiss:"off"});showToast("Đã ẩn — vẫn thêm vào Lịch được ở tab Nhắc")}},"✕"));
 }
 
 // ═══ EVENTS TAB ═══
@@ -3196,6 +3225,64 @@ function renderPTNCard(c,d,hot){
     hot?h("button",{className:"ptn-cal-btn",onClick:e=>{e.stopPropagation();buzz(10);addPTNToCal(c,d)}},"＋ Nhắc vào Lịch iPhone"):null);
   return el;
 }
+// ═══ Màn "Phí thường niên" (tab Nhắc → PTN): mọi thẻ đang theo dõi, sắp theo ngày thu ═══
+let _ptnAll=false;   // false = thẻ đang theo dõi, true = mọi thẻ
+function ptnStatusChip(st){
+  const m={free:["Miễn phí","var(--green)"],member:["✓ Miễn theo hạng KH","var(--green)"],met:["✓ Đủ điều kiện miễn","var(--green)"],nothr:["Không miễn theo doanh số","var(--text3)"],need:["Chưa đủ","var(--warn)"]}[st.kind];
+  return h("span",{style:{fontSize:"11px",fontWeight:800,color:m[1],whiteSpace:"nowrap"}},m[0]);
+}
+function renderPTNRow(c){
+  const st=afStatus(c),d=st.d;
+  const hot=st.days!=null&&st.days<=90&&(st.kind==="need"||st.kind==="nothr");
+  const dstr=d?`${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`:"chưa có ngày";
+  const left=st.days==null?"":st.days<=0?"ĐẾN HẠN":st.days<=60?`còn ${st.days} ngày`:`còn ~${Math.round(st.days/30.4)} tháng`;
+  const el=h("div",{className:"ptn-card"+(hot?" hot":""),style:{borderLeftColor:c.color,cursor:"pointer"},onClick:()=>{buzz(6);setState({ptnCardId:c.id})}},
+    h("div",{style:{display:"flex",alignItems:"center",gap:"8px",marginBottom:"4px"}},
+      h("span",{className:"net-sm",style:{background:c.color}},NET_ICONS[c.network]),
+      h("span",{style:{fontWeight:800,fontSize:"13px",flex:1,minWidth:0}},`${c.name} ••${c.last4}`),
+      h("span",{className:"ptn-fee"},st.fee?money(st.fee):"0₫")),
+    h("div",{className:"ptn-meta"},h("span",null,"📅 Thu phí: "+dstr),h("span",{className:"ptn-days"+(hot?" hot":"")},left)),
+    h("div",{className:"ptn-waive",style:{display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"baseline"}},
+      h("span",{style:{minWidth:0}},"Điều kiện miễn: "+(c.afWaive||"—")),ptnStatusChip(st)));
+  if(st.thr){
+    el.appendChild(ptnProgress(st.spent,st.thr));
+    const src=st.eff.manualTotal?"theo tổng anh nhập (từ app ngân hàng)":(st.eff.nMan||st.eff.nAuto?`${st.eff.nMan} tháng nhập tay · ${st.eff.nAuto} tháng tính từ GD`:"chưa có số liệu chi tiêu");
+    el.appendChild(h("div",{className:"hint",style:{fontSize:"11px",marginTop:"3px",display:"flex",justifyContent:"space-between",gap:"6px",flexWrap:"wrap"}},
+      h("span",null,src),
+      st.kind==="need"&&st.perMonth?h("span",{style:{color:"var(--warn)",fontWeight:700}},`cần ~${fmtK(st.perMonth)}/tháng trong ${st.monthsLeft} tháng`):null));
+  }
+  return el;
+}
+function renderPTNOverview(w){
+  const pool=(_ptnAll?ALL_CARDS:selectedCards()).filter(c=>c&&c.id);
+  const withDate=pool.filter(c=>afNextDate(c)).sort((a,b)=>afNextDate(a)-afNextDate(b));
+  const noDate=pool.filter(c=>!afNextDate(c));
+  const sts=withDate.map(c=>({c,st:afStatus(c)}));
+  const in12=sts.filter(x=>x.st.days!=null&&x.st.days<=365);
+  const feeAll=in12.reduce((s,x)=>s+x.st.fee,0);
+  const saved=in12.filter(x=>x.st.kind==="met"||x.st.kind==="member").reduce((s,x)=>s+x.st.fee,0);
+  const atRisk=in12.filter(x=>x.st.kind==="need"||x.st.kind==="nothr");
+  const riskFee=atRisk.reduce((s,x)=>s+x.st.fee,0);
+  w.appendChild(h("div",{className:"hero"},
+    h("div",{className:"hero-lbl"},"PTN có thể bị thu trong 12 tháng tới"),
+    h("div",{className:"hero-num",style:{color:riskFee>0?"var(--warn)":"var(--green)"}},fmt(riskFee)+NBSP+"₫"),
+    h("div",{className:"hero-pot"},`${atRisk.length} thẻ chưa đủ điều kiện miễn · ${in12.filter(x=>x.st.kind==="met"||x.st.kind==="member").length} thẻ được miễn (tiết kiệm ${money(saved)})`),
+    h("div",{className:"hero-foot"},h("span",null,"Tổng PTN danh nghĩa ",h("b",null,money(feeAll))),h("span",null,h("b",null,in12.length)," thẻ"))));
+  w.appendChild(h("div",{style:{display:"flex",gap:"6px",margin:"4px 0 8px",alignItems:"center",flexWrap:"wrap"}},
+    ...[[false,"Thẻ đang theo dõi"],[true,"Tất cả thẻ"]].map(([v,l])=>h("button",{className:"chip"+(_ptnAll===v?" sel":""),onClick:()=>{_ptnAll=v;render()}},l)),
+    h("span",{className:"hint",style:{fontSize:"11px"}},"Bấm vào thẻ để xem/nhập chi tiêu từng tháng")));
+  const grp=(title,list)=>{if(!list.length)return;w.appendChild(h("div",{className:"ev-section"},title));list.forEach(x=>w.appendChild(renderPTNRow(x.c)))};
+  grp("⏰ Thu trong 3 tháng tới",sts.filter(x=>x.st.days!=null&&x.st.days<=90));
+  grp("📅 3–12 tháng tới",sts.filter(x=>x.st.days>90&&x.st.days<=365));
+  grp("🗓️ Xa hơn",sts.filter(x=>x.st.days>365));
+  if(noDate.length){
+    w.appendChild(h("div",{className:"ev-section"},"❔ Chưa có ngày thu phí"));
+    noDate.forEach(c=>w.appendChild(h("div",{className:"ptn-card dim",style:{borderLeftColor:c.color}},
+      h("div",{style:{display:"flex",gap:"8px",alignItems:"center"}},h("span",{className:"net-sm",style:{background:c.color}},NET_ICONS[c.network]),
+        h("span",{style:{fontWeight:700,fontSize:"13px",flex:1}},`${c.name} ••${c.last4}`),h("span",{className:"ptn-fee"},c.annualFee?money(c.annualFee):"—")),
+      c.afWaive?h("div",{className:"ptn-waive"},"Điều kiện miễn: "+c.afWaive):null)));
+  }
+}
 // Progress bar: chi tiêu tích luỹ / ngưỡng miễn PTN
 function ptnProgress(spent,thr){
   const pct=Math.min(spent/thr*100,100),met=spent>=thr;
@@ -3221,17 +3308,27 @@ function renderPTNDetail(c){
   if(c.afWaive)w.appendChild(h("div",{className:"card-note"},"Miễn PTN năm sau nếu: "+c.afWaive));
   // 4.7 · khối "tự điền chi tiêu từ giao dịch" (fragment recon export, Opus nối dây)
   if(typeof reconAfAutoNode==="function"){const n=reconAfAutoNode(c);if(n)w.appendChild(n)}
-  const cycles=afCycles(c),m=(state.afSpend||{})[c.id]||{},spent=afSpentTotal(c);
+  const cycles=afCycles(c),m=(state.afSpend||{})[c.id]||{},effAll=afSpendEff(c),spent=effAll.total,autoBy={};effAll.rows.forEach(r=>autoBy[r.key]=r.auto);
   if(thr){
     w.appendChild(h("div",{style:{margin:"10px 0 4px",fontWeight:800,fontSize:"13px"}},"Tiến độ chi tiêu để miễn PTN"));
     w.appendChild(ptnProgress(spent,thr));
+    {const st=afStatus(c);if(st.kind==="need"&&st.perMonth)w.appendChild(h("div",{className:"hint",style:{color:"var(--warn)",fontWeight:700,marginTop:"4px"}},`Còn thiếu ${fmtK(st.need)} — cần chi ~${fmtK(st.perMonth)}/tháng trong ${st.monthsLeft} tháng tới`));}
+    w.appendChild(h("div",{className:"hint",style:{fontSize:"11px",marginTop:"2px"}},effAll.manualTotal?"Đang dùng TỔNG anh nhập bên dưới (bỏ trống ô để quay về cộng từng tháng)":`✎ nhập tay ${effAll.nMan} tháng · ⟳ tính từ giao dịch ${effAll.nAuto} tháng`));
   }else{
     w.appendChild(h("div",{className:"hint",style:{marginTop:"8px"}},"// Điều kiện miễn không theo số tiền — nhập để tự theo dõi tổng chi"));
     w.appendChild(h("div",{className:"summary-bar",style:{marginTop:"4px"}},h("span",null,"Tổng đã nhập"),h("span",{style:{fontWeight:800}},money(spent))));
   }
+  // Nhập nhanh TỔNG đã chi trong năm PTN (xem trên app ngân hàng) — ưu tiên hơn cộng từng tháng
+  w.appendChild(h("div",{className:"fg",style:{marginTop:"10px"}},
+    h("label",{className:"lbl"},"Tổng đã chi năm nay (theo app ngân hàng) — tuỳ chọn"),
+    h("div",{style:{display:"flex",gap:"8px",alignItems:"center"}},
+      h("input",{className:"input",type:"text",inputmode:"numeric",placeholder:"VD: 82.000.000","data-fid":"af-total-"+c.id,
+        value:m._total?fmtAmtDisplay(String(m._total)):"",onInput:e=>amtMaskInput(e,f=>{}),
+        onChange:e=>{const a=parseAmount(e.target.value);setAfSpend(c.id,"_total",isNaN(a)?0:a);render();}}),
+      m._total?h("button",{className:"chip",onClick:()=>{setAfSpend(c.id,"_total",0);render()}},"Xoá"):null)));
   // Header + nút "Dán nhanh" (bulk import từ clipboard/prompt) — không cần DevTools
   const cycHead=h("div",{className:"ptn-cyc-head",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
-    h("span",null,`Chi tiêu ${cycles.length} kỳ (đến kỳ trước ngày charge)`),
+    h("span",null,`Chi tiêu ${cycles.length} tháng (ô trống = lấy số từ giao dịch đã ghi, hiện mờ)`),
     h("button",{style:{padding:"4px 10px",fontSize:"12px",fontWeight:"700",background:"var(--accentBg)",color:"var(--accent)",border:"1px solid var(--accentBorder)",borderRadius:"6px",cursor:"pointer"},
       title:"Dán JSON {\"YYYY-MM\":số...} hoặc số cách dòng theo đúng thứ tự các kỳ",
       onClick:()=>bulkPasteAfSpend(c,cycles)},"📋 Dán nhanh"));
@@ -3240,12 +3337,12 @@ function renderPTNDetail(c){
     const val=m[cy.key]||"";
     w.appendChild(h("div",{className:"ptn-cyc-row"},
       h("span",{className:"ptn-cyc-lbl"},cy.label),
-      h("input",{className:"input ptn-cyc-inp",type:"text",inputmode:"numeric",placeholder:"0",
+      h("input",{className:"input ptn-cyc-inp",type:"text",inputmode:"numeric",placeholder:autoBy[cy.key]?fmtAmtDisplay(String(autoBy[cy.key]))+" (GD)":"0",
         value:val?fmtAmtDisplay(String(val)):"",
         "data-fid":"af-"+c.id+"-"+cy.key,
         onInput:e=>amtMaskInput(e,f=>{}),
         onChange:e=>{const a=parseAmount(e.target.value);setAfSpend(c.id,cy.key,isNaN(a)?0:a);render();}}),
-      h("span",{className:"ptn-cyc-fmt"},(m[cy.key]?fmtK(m[cy.key]):"—"))));
+      h("span",{className:"ptn-cyc-fmt",title:m[cy.key]?"nhập tay":"từ giao dịch"},m[cy.key]?fmtK(m[cy.key])+" ✎":(autoBy[cy.key]?fmtK(autoBy[cy.key])+" ⟳":"—"))));
   });
   return w;
 }
@@ -5527,8 +5624,13 @@ function renderCardAlertsBlock(){
   return ab;
 }
 
+let _alView="all";   // "all" = nhắc chung, "ptn" = phí thường niên
 function renderAlertsTab(){
   const w=h("div",null);
+  const segA=h("div",{className:"seg"});
+  [["all","Nhắc"],["ptn","Phí thường niên"]].forEach(([k,l])=>segA.appendChild(h("button",{className:"seg-btn"+(_alView===k?" on":""),onClick:()=>{_alView=k;buzz(6);render()}},l)));
+  w.appendChild(segA);
+  if(_alView==="ptn"){renderPTNOverview(w);return w}
   const ids=new Set(state.selectedCardIds);
   const insList=(state.installments||[]).filter(i=>ids.has(i.cardId));
   const recList=(state.recurring||[]).filter(r=>ids.has(r.cardId));
@@ -5629,11 +5731,12 @@ function renderAlertsTab(){
   // ── Phí thường niên ──
   w.appendChild(h("div",{className:"ev-section"},"🎫 Phí thường niên"));
   if(afSoonList.length){
-    afSoonList.forEach(x=>w.appendChild(renderPTNCard(x.c,x.d,true)));
+    afSoonList.forEach(x=>w.appendChild(renderPTNRow(x.c)));
   }else{
     w.appendChild(h("p",{className:"hint"},"// không có thẻ nào sắp đến hạn PTN (≤3 tháng)"));
   }
-  if(afOtherList.length){
+  w.appendChild(h("button",{className:"row-btn al-af-toggle",onClick:()=>{_alView="ptn";render()}},h("span",null,"▸ Xem đầy đủ Phí thường niên mọi thẻ"),h("span",{className:"badge badge-muted"},"PTN")));
+  if(false&&afOtherList.length){
     w.appendChild(h("button",{className:"row-btn al-af-toggle",onClick:()=>{alAfOpen=!alAfOpen;render()}},
       h("span",null,alAfOpen?"▾ Ẩn danh sách":"▸ Xem các thẻ còn lại"),
       h("span",{className:"badge badge-muted"},afOtherList.length+" thẻ khác")));
