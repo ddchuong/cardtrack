@@ -3323,12 +3323,12 @@ function renderPTNDetail(c){
     h("label",{className:"lbl"},"Tổng đã chi năm nay (theo app ngân hàng) — tuỳ chọn"),
     h("div",{style:{display:"flex",gap:"8px",alignItems:"center"}},
       h("input",{className:"input",type:"text",inputmode:"numeric",placeholder:"VD: 82.000.000","data-fid":"af-total-"+c.id,
-        value:m._total?fmtAmtDisplay(String(m._total)):"",onInput:e=>amtMaskInput(e,f=>{}),
+        value:m._total?fmtAmtDisplay(String(m._total)):"",onInput:e=>amtMaskInput(e,f=>{const a=parseAmount(f);setAfSpend(c.id,"_total",isNaN(a)?0:a)}),
         onChange:e=>{const a=parseAmount(e.target.value);setAfSpend(c.id,"_total",isNaN(a)?0:a);render();}}),
       m._total?h("button",{className:"chip",onClick:()=>{setAfSpend(c.id,"_total",0);render()}},"Xoá"):null)));
   // Header + nút "Dán nhanh" (bulk import từ clipboard/prompt) — không cần DevTools
   const cycHead=h("div",{className:"ptn-cyc-head",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
-    h("span",null,`Chi tiêu ${cycles.length} tháng (ô trống = lấy số từ giao dịch đã ghi, hiện mờ)`),
+    h("span",null,`Chi tiêu ${cycles.length} tháng · tự lưu khi gõ (ô trống = lấy số từ giao dịch)`),
     h("button",{style:{padding:"4px 10px",fontSize:"12px",fontWeight:"700",background:"var(--accentBg)",color:"var(--accent)",border:"1px solid var(--accentBorder)",borderRadius:"6px",cursor:"pointer"},
       title:"Dán JSON {\"YYYY-MM\":số...} hoặc số cách dòng theo đúng thứ tự các kỳ",
       onClick:()=>bulkPasteAfSpend(c,cycles)},"📋 Dán nhanh"));
@@ -3340,7 +3340,7 @@ function renderPTNDetail(c){
       h("input",{className:"input ptn-cyc-inp",type:"text",inputmode:"numeric",placeholder:autoBy[cy.key]?fmtAmtDisplay(String(autoBy[cy.key]))+" (GD)":"0",
         value:val?fmtAmtDisplay(String(val)):"",
         "data-fid":"af-"+c.id+"-"+cy.key,
-        onInput:e=>amtMaskInput(e,f=>{}),
+        onInput:e=>amtMaskInput(e,f=>{const a=parseAmount(f);setAfSpend(c.id,cy.key,isNaN(a)?0:a)}),   // tự lưu ngay khi gõ
         onChange:e=>{const a=parseAmount(e.target.value);setAfSpend(c.id,cy.key,isNaN(a)?0:a);render();}}),
       h("span",{className:"ptn-cyc-fmt",title:m[cy.key]?"nhập tay":"từ giao dịch"},m[cy.key]?fmtK(m[cy.key])+" ✎":(autoBy[cy.key]?fmtK(autoBy[cy.key])+" ⟳":"—"))));
   });
