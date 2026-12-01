@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202611301602';</script>
+<script>window.CT_BUILD='v202612010804';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2744,10 +2744,15 @@ function render(){
   const viewSig=state.tab+"|"+(state.detailCardId||"")+"|"+(state.addMode||"")+"|"+(state.ptnCardId||"");
   const viewChanged=viewSig!==_lastView;
   const content=h("div",{className:"content"+(viewChanged?" anim":"")});
+  // Tổng quan → chi tiết thẻ: nhớ vị trí cuộn của Tổng quan; bấm ‹ quay lại → trả về đúng chỗ thẻ đó (không nhảy lên đầu)
+  const wasHomeList=/^home\|\|/.test(_lastView||""),isHomeList=/^home\|\|/.test(viewSig);
+  if(viewChanged&&wasHomeList&&state.tab==="home"&&state.detailCardId)window._homeScrollY=st;
+  const backToHome=viewChanged&&isHomeList&&/^home\|[^|]+\|/.test(_lastView||"")&&window._homeScrollY!=null;
   _lastView=viewSig;
-  // Đổi view (mở chi tiết thẻ, chuyển tab, PTN detail…) → LUÔN cuộn lên đầu trang.
+  // Đổi view (mở chi tiết thẻ, chuyển tab, PTN detail…) → cuộn lên đầu trang (trừ khi quay lại Tổng quan từ chi tiết thẻ).
   // Cùng view (gõ/lọc/sort/re-render) → giữ nguyên vị trí cuộn hiện tại.
-  const targetScroll=viewChanged?0:st;
+  const targetScroll=backToHome?window._homeScrollY:(viewChanged?0:st);
+  if(viewChanged&&!backToHome&&!state.detailCardId)window._homeScrollY=null;
   if(!state.onboarded){
     content.appendChild(renderOnboarding());
     app.appendChild(content);content.scrollTop=targetScroll;return;
