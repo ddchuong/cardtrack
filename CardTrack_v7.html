@@ -6176,17 +6176,17 @@ function seedVtbFestival(){
     localStorage.setItem("ct7-seed-vtb-festival-2026","1");
   }catch(e){console.error("seedVtbFestival",e)}
 }
+// Gỡ ưu đãi "VietinBank Cashback base" khỏi danh sách — đây là TÍNH NĂNG cố định của thẻ, không phải KM theo đợt (migration 1 lần)
 function seedVtbCashback(){
   try{
-    if(localStorage.getItem("ct7-seed-vtb-cashback-2026"))return;
-    if(!ALL_CARDS.find(c=>c.id==="vtb-cashback"))return;
+    if(localStorage.getItem("ct7-rm-vtb-base-promo"))return;
     const id="promo-vtb-cashback-2026";
-    if(!(state.promos||[]).some(x=>x.id===id)){
-      state.promos=[...(state.promos||[]),{id,cardId:"vtb-cashback",title:"VietinBank Cashback — Siêu thị 6% / Online 3% / Bảo hiểm 5% (max 350K/tháng)",start:"2026-09-01",end:"2026-12-31",
-        note:"Cần tổng chi ≥5tr/tháng. Mở mới: hoàn thêm 200K nếu chi ≥5tr trong 30 ngày đầu kể từ kích hoạt + có 1 GD gắn thẻ trên trang online / thanh toán hoá đơn tự động / trả góp trên iPay. Năm đầu miễn phí thường niên nếu chi ≥2tr trong 1 tháng đầu."}];
+    if((state.promos||[]).some(x=>x.id===id)){
+      state.promos=(state.promos||[]).filter(x=>x.id!==id);
+      try{window.ctSync&&ctSync.tombstone("ct7-promos",id)}catch{}
       persist();
     }
-    localStorage.setItem("ct7-seed-vtb-cashback-2026","1");
+    localStorage.setItem("ct7-rm-vtb-base-promo","1");
   }catch(e){console.error("seedVtbCashback",e)}
 }
 function seedCimbQ4(){
