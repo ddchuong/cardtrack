@@ -3824,6 +3824,7 @@ function hmCardRow(card){
       h("div",{className:"hm-sk"+(dEnd<=3?" warn":""),title:"Còn bao nhiêu ngày trong kỳ tính cashback (cap/mốc chi tiêu reset khi hết kỳ)"},h("b",null,"Kỳ"),` ${dEnd<=0?"0":dEnd}d`),
       dl!=null?h("div",{className:"hm-due"+(dl<=3?" warn":""),title:"Hạn thanh toán sao kê"},`Hạn ${dl}d`):null));
 }
+const _homePromoOpen=new Set();
 function renderHomeTab(){
   const w=h("div",null);
   const rawCards=selectedCards();
@@ -3857,18 +3858,28 @@ function renderHomeTab(){
       h("div",{style:{fontWeight:"700",marginBottom:"4px"}},"🏷️ Ưu đãi đang chạy"));
     _hp.forEach(p=>{
       const c=ALL_CARDS.find(x=>x.id===p.cardId);if(!c)return;
-      const row=h("div",{style:{cursor:"pointer",padding:"6px 0",borderTop:"1px solid var(--border)"},onClick:()=>setState({detailCardId:c.id})},
-        h("div",{style:{fontWeight:"600",fontSize:"13px"}},p.title),
-        h("div",{className:"hint"},c.name+(p.end?" · đến "+fmtDateVi(p.end):"")));
-      const prog=promoProgNode(p);
-      if(prog)row.appendChild(prog);
-      else{ // ưu đãi không có cấu hình prog → dùng CB kỳ này của thẻ so với tối đa
-        const cb=calcTotalCb(c,getCycleTxns(c)),mx=maxCardCb(c);
-        if(mx>0){const pct=Math.min(cb/mx*100,100);
-          row.appendChild(h("div",{style:{margin:"6px 0"}},
-            h("div",{style:{height:"6px",borderRadius:"3px",background:"var(--bg4)",overflow:"hidden"}},
-              h("div",{style:{width:pct+"%",height:"100%",background:cb>=mx?"var(--accent2)":"var(--accent)"}})),
-            h("div",{className:"hint",style:{marginTop:"2px"}},cb>=mx?`✓ Đã đạt tối đa ${fmtK(mx)}₫ kỳ này`:`CB kỳ này ${fmtK(cb)}₫ / ${fmtK(mx)}₫`)));}
+      const open=_homePromoOpen.has(p.id);
+      const row=h("div",{style:{padding:"6px 0",borderTop:"1px solid var(--border)"}});
+      row.appendChild(h("div",{style:{cursor:"pointer",display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"baseline"},
+        onClick:()=>{if(open)_homePromoOpen.delete(p.id);else _homePromoOpen.add(p.id);render()}},
+        h("div",{style:{minWidth:0}},
+          h("div",{style:{fontWeight:"600",fontSize:"13px"}},p.title),
+          h("div",{className:"hint"},c.name+(p.end?" · đến "+fmtDateVi(p.end):""))),
+        h("span",{style:{color:"var(--text3)",flexShrink:0}},open?"▾":"▸")));
+      if(open){
+        const detail=h("div",{style:{cursor:"pointer"},onClick:()=>setState({detailCardId:c.id})});
+        const prog=promoProgNode(p);
+        if(prog)detail.appendChild(prog);
+        else{
+          const cb=calcTotalCb(c,getCycleTxns(c)),mx=maxCardCb(c);
+          if(mx>0){const pct=Math.min(cb/mx*100,100);
+            detail.appendChild(h("div",{style:{margin:"6px 0"}},
+              h("div",{style:{height:"6px",borderRadius:"3px",background:"var(--bg4)",overflow:"hidden"}},
+                h("div",{style:{width:pct+"%",height:"100%",background:cb>=mx?"var(--accent2)":"var(--accent)"}})),
+              h("div",{className:"hint",style:{marginTop:"2px"}},cb>=mx?`✓ Đã đạt tối đa ${fmtK(mx)}₫ kỳ này`:`CB kỳ này ${fmtK(cb)}₫ / ${fmtK(mx)}₫`)));}
+        }
+        detail.appendChild(h("div",{className:"hint",style:{marginTop:"2px"}},"Bấm để mở trang thẻ ›"));
+        row.appendChild(detail);
       }
       box.appendChild(row);
     });
