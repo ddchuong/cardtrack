@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612020916';</script>
+<script>window.CT_BUILD='v202612021402';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -1039,7 +1039,7 @@ let ALL_CARDS=[
     minSpend:5000000,calendarMonth:true,cbUntil:"2026-12-31",combos:[{cats:["Siêu thị","Online"],max:350000},{cats:["Bảo hiểm"],max:350000}],
     excludeMcc:["5944", "5094", "4900", "5541", "5542", "6211", "4829", "6051", "6012", "7995", "7801"],
     note:"KM 01/09–31/12/2026 (hoặc hết ngân sách): điều kiện tổng chi tiêu tháng dương lịch ≥5tr (tính cả GD không được hoàn, trừ rút tiền & MCC loại trừ). Combo 1: Siêu thị 5411 6% (max 300K) + thanh toán Online 3% (max 300K) + khác 0,1%; Combo 2: Bảo hiểm 6300 5%. Tối đa 350K/tháng, ngân hàng chỉ trả combo cao hơn (app tính đúng như vậy). Không hoàn: GD trên iPay, ví điện tử, vàng bạc 5944/5094, điện nước 4900, xăng 5541/5542, chứng khoán, chuyển tiền, cờ bạc. Mở mới: hoàn 200K nếu chi ≥5tr trong 30 ngày đầu + 1 GD gắn thẻ online/thanh toán hoá đơn tự động/trả góp iPay. CB về thẻ trong 45 ngày sau tháng. Sau 31/12/2026 hết CB, chờ thể lệ mới.",
-    annualFee:899000,afWaive:"80tr/năm liền trước (năm đầu: miễn nếu chi ≥2 triệu trong 1 tháng từ ngày kích hoạt)"},
+    annualFee:899000,afNext:"2028-11",afWaive:"Miễn 2 năm đầu (mở thẻ mùa lễ hội 30/10–31/12/2026, kích hoạt + 1 GD hợp lệ); từ năm 3: 80tr/năm liền trước"},
 
   // ── VIB Premier Boundless — NEW (không cashback) ──
   {id:"vib-6970",name:"VIB Premier Boundless",network:"MC",last4:"6970",cardNum:"513094****6970",stmtDay:20,dueDay:14,color:"#1B2A4A",
@@ -6101,6 +6101,20 @@ function stPromoForm() {
 // Seed 1 lần: KM Agribank Lộc Việt (để app nhắc trước khi hết hạn 31/03/2027)
 // Seed 1 lần: KM quý của CIMB Revi 6112 (Q4/2026) — hiện ở Tổng quan + nhắc trước khi hết quý
 // Seed 1 lần: KM VietinBank Visa Cashback 09–12/2026 (nhắc hết hạn + ưu đãi mở mới 200K)
+// Seed 1 lần: KM "Mở khóa lễ hội / Happy Festival" — hoàn gấp đôi vào ngày lễ (30/10–31/12/2026)
+function seedVtbFestival(){
+  try{
+    if(localStorage.getItem("ct7-seed-vtb-festival-2026"))return;
+    if(!ALL_CARDS.find(c=>c.id==="vtb-cashback"))return;
+    const id="promo-vtb-festival-2026";
+    if(!(state.promos||[]).some(x=>x.id===id)){
+      state.promos=[...(state.promos||[]),{id,cardId:"vtb-cashback",title:"VietinBank Happy Festival — hoàn GẤP ĐÔI (max 700K/tháng)",start:"2026-10-30",end:"2026-12-31",
+        note:"CHỈ vào: ngày đôi 11/11 & 12/12, Black Friday 26–30/11, Giáng sinh–Năm mới 24–31/12, và mọi Thứ 6–Chủ nhật hàng tuần. Khi tổng chi ≥5tr/tháng: Siêu thị 12%, Online 6%, Bảo hiểm 10%; tổng tối đa 700K/tháng (gấp đôi mức thường 350K). Ngày thường (T2–T5) vẫn là 6%/3%/5%, max 350K. App chỉ tính mức thường — ngày lễ anh nhân đôi khi đối chiếu."}];
+      persist();
+    }
+    localStorage.setItem("ct7-seed-vtb-festival-2026","1");
+  }catch(e){console.error("seedVtbFestival",e)}
+}
 function seedVtbCashback(){
   try{
     if(localStorage.getItem("ct7-seed-vtb-cashback-2026"))return;
@@ -7778,6 +7792,7 @@ try{ seedUobYec(); }catch(e){ console.error('seedUobYec',e); }
 try{ seedAgriLocViet(); }catch(e){ console.error('seedAgriLocViet',e); }
 try{ seedCimbQ4(); }catch(e){ console.error('seedCimbQ4',e); }
 try{ seedVtbCashback(); }catch(e){ console.error('seedVtbCashback',e); }
+try{ seedVtbFestival(); }catch(e){ console.error('seedVtbFestival',e); }
 render();
 try{ ctSync.init(); }catch(e){ console.error('ctSync',e); }
 window.addEventListener("ct7-sync-change",()=>{
