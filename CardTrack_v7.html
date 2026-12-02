@@ -1041,15 +1041,19 @@ let ALL_CARDS=[
     note:"KM 01/09–31/12/2026 (hoặc hết ngân sách): điều kiện tổng chi tiêu tháng dương lịch ≥5tr (tính cả GD không được hoàn, trừ rút tiền & MCC loại trừ). Combo 1: Siêu thị 5411 6% (max 300K) + thanh toán Online 3% (max 300K) + khác 0,1%; Combo 2: Bảo hiểm 6300 5%. Tối đa 350K/tháng, ngân hàng chỉ trả combo cao hơn (app tính đúng như vậy). Không hoàn: GD trên iPay, ví điện tử, vàng bạc 5944/5094, điện nước 4900, xăng 5541/5542, chứng khoán, chuyển tiền, cờ bạc. Mở mới: hoàn 200K nếu chi ≥5tr trong 30 ngày đầu + 1 GD gắn thẻ online/thanh toán hoá đơn tự động/trả góp iPay. CB về thẻ trong 45 ngày sau tháng. Sau 31/12/2026 hết CB, chờ thể lệ mới.",
     annualFee:899000,afNext:"2028-11",afWaive:"Miễn 2 năm đầu (mở thẻ mùa lễ hội 30/10–31/12/2026, kích hoạt + 1 GD hợp lệ); từ năm 3: 80tr/năm liền trước"},
 
-  // ── VIB One Card (Signature) — của chị Tiên; 4 số cuối + nhóm hoàn cập nhật sau ──
+  // ── VIB One Card (Signature) — chọn 3/5 nhóm mỗi kỳ (pickOptions) ──
   {id:"vib-onecard",name:"VIB One Card Signature",network:"Visa",last4:"xxxx",cardNum:"423865****xxxx",stmtDay:20,dueDay:15,color:"#002C5F",
     cashbackCategories:[
       {"category": "Giáo dục", "rate": 0.09, "maxCashback": 1500000, "maxSpend": 16666667},
       {"category": "Mua sắm", "rate": 0.09, "maxCashback": 1500000, "maxSpend": 16666667},
-      {"category": "Bảo hiểm", "rate": 0.09, "maxCashback": 1500000, "maxSpend": 16666667}
+      {"category": "Bảo hiểm", "rate": 0.09, "maxCashback": 1500000, "maxSpend": 16666667},
+      {"category": "Du lịch", "rate": 0.09, "maxCashback": 1500000, "maxSpend": 16666667},
+      {"category": "Nước ngoài", "rate": 0.09, "maxCashback": 1500000, "maxSpend": 16666667}
     ],
-    minSpend:0,calendarMonth:false,sharedMaxCashback:1500000,sharedCats:["Giáo dục", "Mua sắm", "Bảo hiểm"],
-    note:"VIB One Card Signature — hoàn 9% cho 3 nhóm đã chọn: Giáo dục, Mua sắm, Bảo hiểm; trần 1.500.000/kỳ sao kê (dùng chung 3 nhóm). Tiền hoàn là ĐIỂM thưởng (1đ=1đ) — KHÔNG tự trừ sao kê, phải vào MyVIB đổi điểm. Nhóm khác 0,1% (app không tính). Loại trừ: thanh toán QR, hóa đơn qua MyVIB, điện nước (MCC 4900), bảo hiểm khi chủ thẻ không phải bên mua. Kèm 4 lượt phòng chờ sân bay. Miễn PTN năm đầu nếu chi ≥9tr + ≥2 giao dịch trong 30 ngày đầu. Thẻ của chị Tiên.",
+    minSpend:0,calendarMonth:false,sharedMaxCashback:1500000,
+    sharedCats:["Giáo dục","Mua sắm","Bảo hiểm","Du lịch","Nước ngoài"],
+    pickOptions:["Giáo dục","Mua sắm","Bảo hiểm","Du lịch","Nước ngoài"],pickCount:3,pickDefault:["Giáo dục","Mua sắm","Bảo hiểm"],
+    note:"VIB One Card Signature — hoàn 9% cho tối đa 3 nhóm anh chọn mỗi kỳ (trong 5 nhóm: Mua sắm/Du lịch/Giáo dục/Bảo hiểm/Chi tiêu nước ngoài); trần 1.500.000 ĐIỂM/kỳ sao kê dùng chung (chạm trần khi chi ~16,7tr đúng nhóm). Điểm 1đ=1đ, đổi trên MyVIB. Đổi nhóm 1 lần/kỳ (hiệu lực NGAY khi đổi, không hồi tố điểm đã hưởng). Tính theo MCC thực. Mua sắm KHÔNG gồm siêu thị/điện máy/ăn uống/Grab (chỉ thời trang, giày, túi, trang sức, mỹ phẩm, nhà sách, bách hóa, duty free, bán buôn); Bảo hiểm chỉ MCC 6300 & chủ thẻ là người mua; Giáo dục phải quẹt POS; Nước ngoài chỉ POS/contactless ở nước ngoài bằng ngoại tệ. PHÒNG CHỜ: 4 lượt/chu kỳ phí thường niên (hạng Signature, thẻ đã kích hoạt) + thêm 1 lượt mỗi 30tr chi tiêu nước ngoài (không giới hạn, tính trong cùng chu kỳ PTN). Trả góp 0% cho 1 GD ≥5tr. Miễn PTN năm đầu nếu chi ≥9tr + ≥2 GD trong 30 ngày đầu. Thẻ của chị Tiên.",
     annualFee:2999000,afNext:"2027-12",afWaive:"9tr + ≥2 giao dịch trong 30 ngày đầu (năm đầu)"},
 
   // ── VIB Premier Boundless — NEW (không cashback) ──
@@ -1376,8 +1380,24 @@ function getActiveCat(card,ct,ref){
 }
 // card.cbUntil="YYYY-MM-DD": hết ngày này thẻ không còn cashback (vd KM Lộc Việt hết 31/03/2027)
 function cardCbExpired(card,ct){return !!(card&&card.cbUntil&&toLocalDateStr(refOf(ct))>card.cbUntil)}
+// Thẻ chọn N nhóm/kỳ (VIB One Card): nhóm đã chọn cho kỳ = state.catPick[cardId|cycleKey] (mảng), mặc định card.pickDefault
+function getPickedCats(card,ref){
+  if(!card.pickOptions)return null;
+  const k=getCatOverrideKey(card,ref);
+  const sel=k&&(state.catPick||{})[k];
+  const base=(Array.isArray(sel)&&sel.length)?sel:(card.pickDefault||card.pickOptions.slice(0,card.pickCount||1));
+  return base.filter(c=>card.pickOptions.includes(c)).slice(0,card.pickCount||base.length);
+}
+function setPickedCats(card,arr,ref){
+  const k=getCatOverrideKey(card,ref);if(!k)return;
+  const m={...(state.catPick||{})};
+  const clean=(arr||[]).filter(c=>card.pickOptions.includes(c)).slice(0,card.pickCount||99);
+  if(clean.length)m[k]=clean;else delete m[k];
+  state.catPick=m;persist();
+}
 function isCatActive(card,ct,category){
   if(cardCbExpired(card,ct))return false;
+  if(card.pickOptions)return getPickedCats(card,refOf(ct)).includes(category);
   if(!card.firstCatOnly)return true;
   const active=getActiveCat(card,ct);
   if(!active)return true;
@@ -2065,7 +2085,7 @@ function exportBackup(){
     cbActual:state.cbActual,stmts:state.stmts,limits:state.limits,onboarded:state.onboarded,
     cbPost:state.cbPost,installments:state.installments,recurring:state.recurring,fxFees:state.fxFees,
     budgets:state.budgets,pointRates:state.pointRates,cardMeta:state.cardMeta,promos:state.promos,
-    assets:state.assets,catOverride:state.catOverride,
+    assets:state.assets,catOverride:state.catOverride,catPick:state.catPick,
     theme:getTheme(),migrations:{"ct7-mig-1768":load("ct7-mig-1768",false)}};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
@@ -2141,7 +2161,7 @@ function _applyImport(d,S,A,_badCount){
         if(typeof d.calDismiss==="string")state.calDismiss=d.calDismiss;
         // v9: các nhóm dữ liệu mới — chỉ nạp khi đúng kiểu, thiếu thì giữ nguyên
         [["cbActual","o"],["stmts","o"],["limits","o"],["cbPost","o"],["fxFees","o"],["budgets","o"],
-         ["pointRates","o"],["cardMeta","o"],["catOverride","o"],["installments","a"],["recurring","a"],["promos","a"],["assets","a"]]
+         ["pointRates","o"],["cardMeta","o"],["catOverride","o"],["catPick","o"],["installments","a"],["recurring","a"],["promos","a"],["assets","a"]]
           .forEach(([k,t])=>{const v=d[k];
             if(t==="a"&&Array.isArray(v))state[k]=v;
             else if(t==="o"&&v&&typeof v==="object"&&!Array.isArray(v))state[k]=v});
@@ -2205,6 +2225,7 @@ let state={
   promos:load("ct7-promos",[]),              // [{id,cardId,title,start,end,note}]
   // firstCatOnly override: {"<cardId>|<cycleKeyISO>":"<category>"} — user chọn thủ công lĩnh vực kỳ
   catOverride:load("ct7-catoverride",{}),
+  catPick:load("ct7-catpick",{}),
   // User cũ (đã có dữ liệu trong localStorage) coi như đã onboard — không bắt làm lại.
   onboarded:load("ct7-onboarded",localStorage.getItem("ct7-sel")!==null||localStorage.getItem("ct7-txns")!==null)
 };
@@ -2272,6 +2293,7 @@ function rehydrateState(){
   state.cardMeta=load("ct7-cardmeta",{});
   state.promos=load("ct7-promos",[]);
   state.catOverride=load("ct7-catoverride",{});
+  state.catPick=load("ct7-catpick",{});
   state.assets=load("ct7-assets",[]);
 }
 window.rehydrateState=rehydrateState;
@@ -2280,6 +2302,7 @@ function persist(){save("ct7-sel",state.selectedCardIds);save("ct7-txns",state.t
   save("ct7-fxfees",state.fxFees);save("ct7-budgets",state.budgets);save("ct7-points",state.pointRates);
   save("ct7-cardmeta",state.cardMeta);save("ct7-promos",state.promos);
   save("ct7-catoverride",state.catOverride||{});
+  save("ct7-catpick",state.catPick||{});
   save("ct7-assets",state.assets||[]);save("ct7-assetdraft",state.assetDraft||null);
   try{if(window.ctSync)ctSync.markAllDirty()}catch(e){}
   schedulePushSync();}
@@ -3008,6 +3031,22 @@ function renderCardDetail(){
   {const msRow=renderMinSpendRow(card,ct);if(msRow)w.appendChild(msRow);}
   {const osRow=renderOtherSpendRow(card,ct);if(osRow)w.appendChild(osRow);}
   {const tRow=renderTierRow(card,ct);if(tRow)w.appendChild(tRow);}
+  // Chọn N nhóm/kỳ (VIB One Card): chip chọn tối đa pickCount nhóm cho kỳ này
+  if(card.pickOptions){
+    const picked=getPickedCats(card,ct&&ct[0]?parseLocalDate(ct[0].date):new Date());
+    w.appendChild(h("div",{className:"detail-section",style:{marginTop:"10px"}},`Nhóm hoàn ${card.pickCount} nhóm — kỳ này`));
+    const box=h("div",{style:{padding:"8px 12px",background:"var(--bg2)",borderRadius:"8px",marginBottom:"8px"}});
+    box.appendChild(h("div",{className:"hint",style:{marginBottom:"6px"}},`Đang chọn: ${picked.join(", ")||"(chưa chọn)"} · đổi 1 lần/kỳ trên MyVIB — chọn ở đây cho khớp`));
+    const chipRow=h("div",{style:{display:"flex",flexWrap:"wrap",gap:"6px"}});
+    card.pickOptions.forEach(cat=>{
+      const on=picked.includes(cat),full=picked.length>=card.pickCount&&!on;
+      chipRow.appendChild(h("button",{className:"chip"+(on?" sel":""),style:full?{opacity:.4}:{},
+        onClick:()=>{let next=on?picked.filter(c=>c!==cat):(full?picked:[...picked,cat]);setPickedCats(card,next);render()}},
+        (CAT_ICONS[cat]||"")+" "+cat));
+    });
+    box.appendChild(chipRow);
+    w.appendChild(box);
+  }
   // First-cat-only override picker (SHB, MSB mDigi, VPB Z, v.v.)
   if(card.firstCatOnly){
     const auto=getCatOverride(card)?null:getActiveCat(card,ct);
@@ -6776,7 +6815,7 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
   // Bảng giao dịch (transactions/installments/recurring/promos) dùng RLS theo household (xem supabase/share_household.sql).
   // Các key cấu hình dạng map/list (chi tiêu từng kỳ, hạn mức, sao kê, đã thanh toán, nhắc...) đồng bộ qua bảng shared_kv,
   // 1 dòng cho mỗi "entry" (vd 'ct7-afspend|hdb-4497'), last-write-wins theo từng entry. Tài sản (ct7-assets) KHÔNG chia sẻ.
-  const KV_MAP_KEYS=["ct7-afspend","ct7-cbactual","ct7-cbpost","ct7-stmts","ct7-limits","ct7-membertier","ct7-fxfees","ct7-budgets","ct7-points","ct7-cardmeta","ct7-catoverride"];
+  const KV_MAP_KEYS=["ct7-afspend","ct7-cbactual","ct7-cbpost","ct7-stmts","ct7-limits","ct7-membertier","ct7-fxfees","ct7-budgets","ct7-points","ct7-cardmeta","ct7-catoverride","ct7-catpick"];
   // ct7-noevt (tắt nhắc theo thẻ) là cài đặt RIÊNG từng người, đi theo settings blob — không chia sẻ
   const KV_LIST_KEYS=["ct7-paid","ct7-events"];
   function h32(str){let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return String(h>>>0)}
