@@ -2192,7 +2192,7 @@ let state={
   transactions:load("ct7-txns",[]),
   txnArchive:load("ct7-txn-archive",[]),   // giao dịch đã rời kỳ hiện tại — giữ để đối chiếu/CSV
   events:load("ct7-events",[]),
-  detailCardId:null,addMode:"txn",
+  detailCardId:null,addMode:"txn",addFromCard:null,
   addCardId:"",addShop:"",addAmount:"",addCategory:"",addMcc:"",addDate:toLocalDateStr(new Date()),
   addEventDate:"",addEventCard:"",addEventNote:"",
   filterCard:"all",filterMonth:new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0"),
@@ -2479,7 +2479,7 @@ function deleteEvent(id){
   showToastUndo("✓ Đã xoá nhắc",()=>{state.events.splice(i,0,ev);persist();render()});
 }
 function editTxn(id){const tx=state.transactions.find(t=>t.id===id);if(!tx)return;buzz(6);
-  setState({tab:"add",addMode:"txn",detailCardId:null,editTxnId:id,addCardId:tx.cardId,addCategory:tx.category,addShop:tx.shop,addAmount:String(tx.amount),addDate:tx.date,addMcc:tx.mcc||""});}
+  setState({tab:"add",addMode:"txn",detailCardId:null,editTxnId:id,addCardId:tx.cardId,addCategory:tx.category,addShop:tx.shop,addAmount:String(tx.amount),addDate:tx.date,addMcc:tx.mcc||"",addFromCard:null});}
 // Duplicate a transaction with today's date (for recurring spends)
 function dupTxn(id){const tx=state.transactions.find(t=>t.id===id);if(!tx)return;
   state.transactions.unshift({id:newTxnId(),cardId:tx.cardId,shop:tx.shop,amount:tx.amount,category:tx.category,date:toLocalDateStr(new Date()),...(tx.mcc?{mcc:tx.mcc}:{})});
@@ -2913,7 +2913,7 @@ function renderTabBar(){
 }
 function renderFab(){
   return h("button",{className:"fab","aria-label":"Thêm giao dịch",
-    onClick:()=>{buzz(10);setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,sheet:null,addDate:toLocalDateStr(new Date()),addMcc:""})}},"＋");
+    onClick:()=>{buzz(10);setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,sheet:null,addDate:toLocalDateStr(new Date()),addMcc:"",addFromCard:null})}},"＋");
 }
 
 // ═══ SELECT TAB ═══
@@ -3107,7 +3107,7 @@ function renderCardDetail(){
     w.appendChild(box);
   });
 
-  w.appendChild(h("div",{style:{margin:"12px 0 4px"}},h("button",{className:"submit",style:{background:"var(--accent2)",fontSize:"14px"},onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:card.id,addCategory:card.cashbackCategories[0]?.category||"",addShop:"",detailCardId:null})},"＋ Thêm giao dịch cho thẻ này")));
+  w.appendChild(h("div",{style:{margin:"12px 0 4px"}},h("button",{className:"submit",style:{background:"var(--accent2)",fontSize:"14px"},onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:card.id,addCategory:card.cashbackCategories[0]?.category||"",addShop:"",detailCardId:null,addFromCard:card.id})},"＋ Thêm giao dịch cho thẻ này")));
 
   w.appendChild(h("div",{className:"detail-section"},"Giao dịch kỳ này"));
   // Dùng CHUNG txnListNode với tab Giao dịch — trước đây đây là bản danh sách thứ 3,
@@ -3161,7 +3161,7 @@ function renderShopRec(cid,category,isSel,isBest,shopName){
     :{borderColor:`${card.color}33`};
   return h("div",{className:"shop-rec"+(isSel?"":" unsel"),style:sty,
       onClick:isSel
-        ?()=>{if(typeof buzz==="function")buzz();setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,addCardId:cid,addCategory:category,addShop:shopName||"",addAmount:""})}
+        ?()=>{if(typeof buzz==="function")buzz();setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,addCardId:cid,addCategory:category,addShop:shopName||"",addAmount:"",addFromCard:null})}
         :()=>{if(typeof buzz==="function")buzz();setState({selectedCardIds:[...state.selectedCardIds,cid]})}},
     h("div",{style:{display:"flex",alignItems:"center",gap:"7px",marginBottom:"4px"}},
       h("span",{className:"net-sm",style:{background:card.color}},NET_ICONS[card.network]),
@@ -3902,7 +3902,7 @@ function renderHomeTab(){
       h("div",{className:"es-ic"},"🧾"),
       h("div",{className:"es-t"},"Chưa có giao dịch nào"),
       h("div",{className:"es-s"},"Nhập giao dịch đầu tiên để app bắt đầu tính cashback, hạn mức và mốc chi tiêu tối thiểu."),
-      h("button",{className:"es-btn",onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null})},"＋ Thêm giao dịch đầu tiên")));
+      h("button",{className:"es-btn",onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,addFromCard:null})},"＋ Thêm giao dịch đầu tiên")));
   }
 
   // Alert stack đã chuyển sang tab Nhắc (renderCardAlertsBlock) — Tổng quan giữ gọn
@@ -4132,7 +4132,7 @@ function advRenderResult(el){
 function advWinnerNode(winner,rest,usable){
   const{c,e}=winner;
   const go=()=>{if(typeof buzz==="function")buzz();
-    setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:c.id,addCategory:state.advCat,addAmount:state.advAmt,addShop:""})};
+    setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:c.id,addCategory:state.advCat,addAmount:state.advAmt,addShop:"",addFromCard:null})};
   return h("button",{className:"hero adv-hero-btn",onClick:go,"aria-label":`Quẹt ${c.name} cho ${state.advCat}`},
     h("div",{className:"hero-lbl"},"👑 Nên quẹt"),
     h("div",{style:{display:"flex",alignItems:"center",gap:"8px",marginTop:"4px"}},
@@ -4174,7 +4174,7 @@ function advAltList(list){
     else if(e.remCap<=0)flag="⚠ hết hạn mức CB";
     else if(e.minNotMet)flag=`⚠ thiếu ${fmtK(e.minRemain)}`;
     w.appendChild(h("button",{className:"adv-alt",onClick:()=>{if(typeof buzz==="function")buzz();
-        setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:c.id,addCategory:state.advCat,addAmount:state.advAmt,addShop:""})}},
+        setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:c.id,addCategory:state.advCat,addAmount:state.advAmt,addShop:"",addFromCard:null})}},
       h("span",{className:"net-sm",style:{background:c.color}},NET_ICONS[c.network]),
       h("span",{className:"adv-alt-name"},`${c.name} ${c.cardNum||"****"+c.last4}`),
       usable?h("span",{className:"adv-alt-cb"},`+${fmtK(e.cb)}${NBSP}₫`):h("span",{className:"adv-alt-flag"},flag||"—")));
@@ -4546,7 +4546,7 @@ function plCardBlock(p){
   if(badges.length)w.appendChild(h("div",{className:"pl-badges"},...badges));
   Object.entries(p.byCat).forEach(([cat,amt])=>{
     w.appendChild(h("button",{className:"row-btn",onClick:()=>{if(typeof buzz==="function")buzz();
-        setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:p.card.id,addCategory:cat,addAmount:String(amt),addShop:""})}},
+        setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:p.card.id,addCategory:cat,addAmount:String(amt),addShop:"",addFromCard:null})}},
       h("span",{className:"pl-catgo-lbl"},(CAT_ICONS[cat]||"📦")+" "+cat),
       h("span",{className:"pl-catgo-amt"},money(amt)),
       advValueLine(p.card,cat,amt)));
@@ -5333,7 +5333,11 @@ function _saveTxn(amt,outOfCycle){
   txaResetForm();
   persist();buzz(18);
   showToast(outOfCycle?`✓ Đã lưu ${money(amt)} — nằm ở Lịch sử`:(wasRefund?`✓ Đã ghi hoàn tiền ${money(amt)}`:`✓ Đã thêm ${money(amt)}`));
-  render();
+  // Nếu thêm GD từ trang chi tiết thẻ → quay về đúng thẻ đó để thấy GD vừa nhập + thêm tiếp được
+  const backCard=state.addFromCard;
+  if(backCard&&ALL_CARDS.find(c=>c.id===backCard)){
+    setState({tab:"home",detailCardId:backCard,addFromCard:null,addDate:toLocalDateStr(new Date())});
+  }else render();
 }
 
 function tx2Row(tx,showCard,isLive,showDateInline){
