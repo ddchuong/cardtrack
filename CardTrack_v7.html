@@ -1763,7 +1763,10 @@ function renderCbRow(card,ct,cb,shared,ts,detail){
   else foot.push(h("span",null,`Chi thêm `,h("strong",{style:{color:"var(--green)"}},fmtTight(remSpend)),` → +`,h("strong",{style:{color:"var(--green)"}},fmtTight(remCb))));
   return h("div",{className:"cb-row"+(active?"":" off")},
     h("div",{className:"cb-head"},
-      h("span",null,h("span",{className:"cb-cat"},cb.label||cat),h("span",{className:"cb-rate"},fmtRate(er)),...badges),
+      h("span",null,h("span",detail?{className:"cb-cat",
+          style:{cursor:"pointer",textDecoration:"underline dotted",textUnderlineOffset:"3px"},
+          title:"Xem MCC được hoàn",
+          onClick:e=>{e.stopPropagation();showMccSheet(card,cat)}}:{className:"cb-cat"},cb.label||cat),h("span",{className:"cb-rate"},fmtRate(er)),...badges),
       h("span",{className:"cb-amt"},`${fmtTight(earned)}${detail?" / ":"/"}${fmtK(capShown)}`)),
     h("div",{className:"bar-track",role:"progressbar","aria-label":`Cashback ${cat}`,"aria-valuenow":Math.round(earned),"aria-valuemin":0,"aria-valuemax":Math.round(capShown)},
       h("div",{className:"bar-fill",style:{width:pct+"%",background:isFull?"var(--green)":"var(--accent)",opacity:(potential>0&&earned<=0)?.4:1}})),
@@ -4237,7 +4240,27 @@ function splitSolve(cards,total,cat,N,mcc,usePtn,date){
       if(b&&b.opts[0]){const o=b.opts[0];o.kind=`Dự phòng — không dùng ${shortCardName(drop)}`;o.backup=true;opts.push(o)}}
     finally{_spl._inBackup=false}
   }
-  return {opts,step,total,date};
+  // Thẻ CÓ hoàn lĩnh vực này nhưng khoản chi không sinh CB → nói rõ lý do (vd MB cần ≥2tr lĩnh vực khác trong kỳ)
+  const blocked=[];
+  if(!_spl._inBackup)cards.forEach((c,i)=>{
+    if(!c.cashbackCategories.some(x=>x.category===cat))return;
+    if(splitVal(c,cts[i],cat,Math.min(total,5000000),opt).cb>0)return;
+    const why=splitWhyZero(c,cts[i],cat,date,total);if(why)blocked.push({card:c,why});
+  });
+  return {opts,step,total,date,blocked};
+}
+function splitWhyZero(card,ct0,cat,date,total){
+  const ref=parseLocalDate(date),cs=cycleStart(card,ref),ce=cycleEndOf(card,cs);
+  const ky=`kỳ ${fmtDateVi(toLocalDateStr(cs))}→${fmtDateVi(toLocalDateStr(ce))}`;
+  if(card.cbUntil&&date>card.cbUntil)return `ưu đãi hoàn tiền đã hết hạn (${fmtDateVi(card.cbUntil)})`;
+  if(card.pickOptions){const p=getPickedCats(card,ref)||[];if(!p.includes(cat))return `${ky} chưa chọn nhóm ${cat} (đang chọn: ${p.join(", ")})`}
+  if(card.firstCatOnly){const a=getActiveCat(card,ct0);if(a&&a!==cat)return `${ky} đã khoá nhóm ${a}`}
+  if(card.minOtherSpend>0){const o=otherSpendTotal(card,ct0);if(o<card.minOtherSpend)return `cần chi ≥${fmtK(card.minOtherSpend)} lĩnh vực KHÁC trong ${ky} (đang có ${fmtK(o)})`}
+  const d=card.cashbackCategories.find(x=>x.category===cat);
+  if(card.minTxnAmount&&total<card.minTxnAmount)return `mỗi GD phải ≥${fmtK(card.minTxnAmount)}`;
+  if(_spl.mcc&&Array.isArray(card.excludeMcc)&&card.excludeMcc.map(String).includes(_spl.mcc))return `MCC ${_spl.mcc} bị loại trừ`;
+  if(d&&Array.isArray(d.onlyMcc))return `${cat} chỉ nhận MCC ${d.onlyMcc.join("/")}`;
+  return `${ky} đã hết trần hoàn`;
 }
 function splitBranch(cards){
   const w=h("div",null);
@@ -4336,6 +4359,13 @@ function splitBranch(cards){
     box.appendChild(h("div",{style:{borderTop:"1px solid var(--border)",paddingTop:"8px",fontSize:"13px",color:"var(--text2)"}},
       `Cashback thẻ: ${money(o.cb)}`+(o.promo>0?` · KM theo đợt: ${money(o.promo)}`:"")+(o.bonus>0?` · Miễn PTN: ${money(o.bonus)}`:"")));
     w.appendChild(box);
+    if(r.blocked&&r.blocked.length){
+      const bb=h("div",{style:{marginTop:"10px",padding:"10px 12px",borderRadius:"10px",border:"1px dashed var(--border2)"}},
+        h("div",{style:{fontSize:"13px",fontWeight:700,marginBottom:"4px"}},`Thẻ có hoàn ${_spl.cat} nhưng chưa được tính:`));
+      r.blocked.forEach(b=>bb.appendChild(h("div",{className:"hint",style:{fontSize:"12px",marginTop:"3px"}},
+        h("b",null,`${shortCardName(b.card)} •${b.card.last4}: `),b.why)));
+      w.appendChild(bb);
+    }
     w.appendChild(h("p",{className:"hint",style:{marginTop:"8px"}},
       `Ước tính cho ngày quẹt ${fmtDateVi(r.date)}, theo kỳ sao kê chứa ngày đó và giao dịch đã nhập; chia theo bước ${fmtK(r.step)}. Đã gồm KM nhân hệ số theo ngày và KM chi vượt mốc đang chạy. Kiểm tra hạn mức thẻ và MCC thực tế trước khi quẹt.`));
   }
@@ -6450,6 +6480,76 @@ function advMccLookup(){
   renderMccOut(out,_mccQ);
   return w;
 }
+// ═══ Popup "MCC được hoàn" khi bấm tên lĩnh vực ở trang chi tiết thẻ ═══
+const MCC_LABEL={"0010":"Hãng bay (mã riêng)","0046":"Bán lẻ (mã riêng)","0070":"Khách sạn (mã riêng)",
+  "4111":"Vận tải công cộng/metro","4112":"Đường sắt","4121":"Taxi / xe công nghệ","4131":"Xe khách","4411":"Du thuyền","4511":"Hãng hàng không","4722":"Đại lý du lịch","4789":"Dịch vụ vận tải khác",
+  "4812":"Thiết bị viễn thông","4814":"Cước viễn thông","4816":"Dịch vụ mạng/Internet","4829":"Chuyển tiền","4899":"Truyền hình cáp/stream","4900":"Điện, nước, gas",
+  "5021":"Nội thất văn phòng","5047":"Thiết bị y tế","5094":"Đá quý, trang sức (sỉ)","5122":"Dược phẩm (sỉ)","5137":"Quần áo (sỉ)","5139":"Giày dép (sỉ)",
+  "5200":"Vật liệu nhà cửa","5262":"Chợ / bán hàng online","5300":"Bán buôn tổng hợp","5309":"Duty free","5310":"Cửa hàng giảm giá","5311":"Bách hoá / TTTM","5331":"Cửa hàng tạp hoá giá rẻ","5399":"Hàng hoá tổng hợp",
+  "5411":"Siêu thị, tạp hoá","5422":"Thịt, hải sản","5441":"Kẹo, bánh ngọt","5451":"Sữa","5462":"Tiệm bánh","5499":"Thực phẩm khác / cửa hàng tiện lợi",
+  "5541":"Trạm xăng","5542":"Xăng tự động","5611":"Thời trang nam","5621":"Thời trang nữ","5631":"Phụ kiện nữ","5641":"Đồ trẻ em","5651":"Quần áo gia đình","5655":"Đồ thể thao",
+  "5661":"Giày dép","5681":"Đồ lông thú","5691":"Thời trang nam nữ","5697":"May đo","5698":"Tóc giả","5699":"Phụ kiện thời trang",
+  "5722":"Đồ gia dụng","5732":"Điện máy","5811":"Dịch vụ ăn uống (catering)","5812":"Nhà hàng","5813":"Quán bar","5814":"Đồ ăn nhanh / cafe",
+  "5912":"Nhà thuốc","5933":"Cầm đồ","5942":"Nhà sách","5944":"Trang sức, đồng hồ","5945":"Đồ chơi","5947":"Quà tặng","5960":"Bảo hiểm (bán trực tiếp)","5975":"Máy trợ thính","5976":"Dụng cụ chỉnh hình","5977":"Mỹ phẩm","5999":"Bán lẻ khác",
+  "6011":"Rút tiền mặt","6012":"Tổ chức tài chính","6051":"Ngoại tệ / tiền điện tử","6211":"Chứng khoán","6300":"Bảo hiểm","7011":"Khách sạn","7230":"Salon tóc / làm đẹp","7251":"Sửa giày","7296":"Cho thuê trang phục","7298":"Spa / chăm sóc sức khoẻ",
+  "7295":"Giữ trẻ","7801":"Cá cược online","7832":"Rạp phim","7995":"Cá cược / xổ số","8011":"Bác sĩ","8021":"Nha khoa","8031":"Chỉnh hình","8041":"Trị liệu cột sống","8042":"Nhãn khoa","8043":"Kính mắt","8049":"Chuyên khoa chân","8050":"Điều dưỡng","8062":"Bệnh viện","8071":"Xét nghiệm","8099":"Dịch vụ y tế khác",
+  "8111":"Dịch vụ pháp lý","8211":"Trường phổ thông","8220":"Đại học, cao đẳng","8241":"Đào tạo từ xa","8244":"Trường kinh doanh/thư ký","8249":"Trường nghề","8299":"Trung tâm giáo dục / đào tạo","8351":"Mầm non","9311":"Thuế","9399":"Dịch vụ công"};
+function mccLabel(m){const s=String(m);if(MCC_LABEL[s])return MCC_LABEL[s];const n=+s;
+  if(n>=3000&&n<=3350)return "Hãng hàng không";if(n>=3351&&n<=3500)return "Thuê xe";if(n>=3501&&n<=3999)return "Khách sạn / resort";return ""}
+// Gộp danh sách MCC thành các dải liên tiếp: ["3000",…,"3998"] → [{from:"3000",to:"3998"}]
+function mccRanges(list){
+  const ns=[...new Set(list.map(x=>+x))].filter(n=>!isNaN(n)).sort((a,b)=>a-b),out=[];
+  ns.forEach(n=>{const l=out[out.length-1];if(l&&n===l.to+1&&n>=3000&&n<=3999)l.to=n;else out.push({from:n,to:n})});
+  const p=n=>String(n).padStart(4,"0");return out.map(r=>({from:p(r.from),to:p(r.to)}));
+}
+function cardCatMccs(card,cat){
+  const cats=(card.cashbackCategories||[]).map(x=>x.category);
+  let rows=[];try{rows=(window.ctRef&&ctRef.getRates?ctRef.getRates():[]).filter(r=>r.card_id===card.id)}catch{}
+  const mine=rows.filter(r=>{
+    const note=String(r.notes||"").toLowerCase();
+    const byNote=cats.find(c=>note.startsWith(c.toLowerCase()));
+    return byNote?byNote===cat:mccCatCandidates(r.mcc,[]).includes(cat);
+  }).map(r=>String(r.mcc));
+  if(mine.length)return {src:"card",mccs:mine};
+  const gen=[];for(let n=1;n<=9999;n++)if(mccCatCandidates(n,[]).includes(cat))gen.push(String(n).padStart(4,"0"));
+  return {src:"generic",mccs:gen};
+}
+function showMccSheet(card,cat){
+  const close=()=>{back.remove();sh.remove()};
+  const back=h("div",{className:"sheet-back","aria-hidden":"true",onClick:close});
+  const sh=h("div",{className:"sheet",role:"dialog","aria-modal":"true","aria-label":"MCC "+cat,style:{maxHeight:"80vh",overflowY:"auto"}},
+    h("div",{className:"sheet-h"},h("span",{className:"sheet-t"},`${CAT_ICONS[cat]||""} ${cat} — ${shortCardName(card)} •${card.last4}`),
+      h("button",{className:"sheet-x","aria-label":"Đóng",onClick:close},"✕")));
+  const {src,mccs}=cardCatMccs(card,cat);
+  const d=card.cashbackCategories.find(x=>x.category===cat);
+  const only=d&&Array.isArray(d.onlyMcc)&&d.onlyMcc.length?d.onlyMcc.map(String):null;
+  const shown=only||mccs;
+  sh.appendChild(h("div",{className:"hint",style:{marginBottom:"8px"}},
+    only?`Lĩnh vực này CHỈ hoàn cho MCC ${only.join(", ")}.`:
+    src==="card"?`MCC được hoàn theo thể lệ thẻ (${mccs.length} mã):`:
+    "Chưa có danh sách MCC riêng của thẻ — dưới đây là MCC thường gặp của lĩnh vực này (danh sách chung, có thể khác thể lệ):"));
+  const list=h("div",{style:{display:"flex",flexDirection:"column",gap:"2px",marginBottom:"10px"}});
+  mccRanges(shown).forEach(r=>{
+    const lab=r.from===r.to?mccLabel(r.from):(mccLabel(r.from)||"");
+    list.appendChild(h("div",{style:{display:"flex",gap:"10px",fontSize:"13px",padding:"3px 0",borderBottom:"1px solid var(--border)"}},
+      h("span",{className:"mono",style:{fontWeight:700,minWidth:"86px"}},r.from===r.to?r.from:`${r.from}–${r.to}`),
+      h("span",{style:{color:"var(--text2)"}},lab||"—")));
+  });
+  sh.appendChild(list);
+  const ex=(card.excludeMcc||[]).map(String);
+  if(ex.length)sh.appendChild(h("div",{className:"hint",style:{marginBottom:"10px"}},h("b",null,"⛔ Thẻ không hoàn MCC: "),
+    ex.map(m=>m+(mccLabel(m)?" ("+mccLabel(m)+")":"")).join(", ")));
+  // Shop trong kho có MCC thuộc danh sách
+  let shops=[];try{const set=new Set(shown);shops=(window.ctRef&&ctRef.getShops?ctRef.getShops():[]).filter(s=>s&&set.has(String(s.mcc))&&!ex.includes(String(s.mcc)))}catch{}
+  if(shops.length){
+    sh.appendChild(h("div",{style:{fontSize:"13px",fontWeight:700,margin:"4px 0"}},`🏪 Shop trong kho (${shops.length}):`));
+    sh.appendChild(h("div",{className:"hint",style:{fontSize:"12px",lineHeight:"1.7"}},
+      shops.slice(0,40).map(s=>`${s.name} (${s.mcc})`).join(" · ")+(shops.length>40?` … +${shops.length-40}`:"")));
+  }
+  sh.appendChild(h("div",{className:"hint",style:{fontSize:"11px",marginTop:"10px"}},"MCC do máy POS của shop cài — cùng thương hiệu có thể khác MCC giữa các chi nhánh. Kiểm tra trên app ngân hàng sau khi quẹt."));
+  document.body.appendChild(back);document.body.appendChild(sh);
+}
+
 // ═══ Gợi ý thẻ theo MCC/shop: thẻ CÒN cashback kỳ này (tỉ lệ cao trước) → thẻ HẾT hạn mức (màu tối hơn) ═══
 // MCC → ứng viên lĩnh vực (best-effort) để suy ra lĩnh vực mà thẻ áp dụng khi chỉ biết MCC.
 function mccCatCandidates(mcc,shopCats){
