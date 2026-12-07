@@ -1032,7 +1032,7 @@ let ALL_CARDS=[
   // ── VietinBank Visa Platinum Cashback (BIN 457271993) — số cuối cập nhật sau ──
   {id:"vtb-cashback",name:"VietinBank Visa Cashback",network:"Visa",last4:"3393",cardNum:"457271****3393",stmtDay:20,dueDay:5,color:"#0A5DA8",
     cashbackCategories:[
-      {"category": "Siêu thị", "rate": 0.06, "maxCashback": 300000, "maxSpend": 5000000, "label": "Siêu thị (MCC 5411) · C1"},
+      {"category": "Siêu thị", "rate": 0.06, "maxCashback": 300000, "maxSpend": 5000000, "label": "Siêu thị (MCC 5411) · C1", "onlyMcc": ["5411"]},
       {"category": "Online", "rate": 0.03, "maxCashback": 300000, "maxSpend": 10000000, "label": "Thanh toán online · C1"},
       {"category": "Bảo hiểm", "rate": 0.05, "maxCashback": 350000, "maxSpend": 7000000, "label": "Bảo hiểm (MCC 6300) · C2"}
     ],
@@ -1479,7 +1479,14 @@ function eligibleTxns(card,ct){
   if(Array.isArray(card.excludeMcc)&&card.excludeMcc.length)r=r.filter(tx=>!isCardExcluded(card,tx));  // GD thuộc MCC loại trừ → không tính CB
   return r;
 }
-function calcCatSpendNet(card,ct,cat){return eligibleTxns(card,ct).filter(tx=>tx.category===cat).reduce((s,t)=>s+t.amount,0)}
+// Lĩnh vực chỉ nhận một số MCC (cashbackCategories[].onlyMcc, vd VietinBank Siêu thị chỉ 5411):
+// GD có MCC biết rõ mà không thuộc danh sách → không tính CB cho lĩnh vực đó (MCC chưa rõ thì vẫn tính).
+function catMccBlocked(card,tx){
+  const d=card&&card.cashbackCategories&&card.cashbackCategories.find(c=>c.category===tx.category);
+  if(!d||!Array.isArray(d.onlyMcc)||!d.onlyMcc.length)return false;
+  const m=txMcc(tx);return !!m&&!d.onlyMcc.map(String).includes(m);
+}
+function calcCatSpendNet(card,ct,cat){return eligibleTxns(card,ct).filter(tx=>tx.category===cat&&!catMccBlocked(card,tx)).reduce((s,t)=>s+t.amount,0)}
 function calcCatSpend(card,ct,cat){return Math.max(calcCatSpendNet(card,ct,cat),0)}
 // CB "tiềm năng" của 1 lĩnh vực: đã tính cap riêng, CHƯA xét điều kiện min-spend của thẻ.
 // Dùng cho progress bar / hạn mức còn lại (những thứ vẫn đúng khi chưa đạt tối thiểu).
@@ -1559,7 +1566,7 @@ function catCbAt(card,list,full,cat){
   const def=card.cashbackCategories.find(c=>c.category===cat);
   if(!def||!isCatActive(card,full,cat))return 0;
   // Kẹp về 0: hoàn tiền (amount âm) làm giảm chi tiêu lĩnh vực nhưng không sinh CB âm ở cấp lĩnh vực
-  const sp=Math.max(eligibleTxns(card,list).filter(t=>t.category===cat).reduce((a,t)=>a+t.amount,0),0);
+  const sp=Math.max(eligibleTxns(card,list).filter(t=>t.category===cat&&!catMccBlocked(card,t)).reduce((a,t)=>a+t.amount,0),0);
   if(def.catMin>0&&sp<def.catMin)return 0;   // ngưỡng chi theo lĩnh vực
   return Math.min(sp*effRate(card,full,def),effMaxCb(card,full,def));
 }
@@ -1923,7 +1930,9 @@ function afSpendEff(card){
 function afStatus(card){
   const d=afNextDate(card),days=d?afDaysUntil(card):null,fee=card.annualFee||0,thr=afWaiveThreshold(card);
   const eff=afSpendEff(card),spent=eff.total;
-  const monthsLeft=days!=null?Math.max(1,Math.ceil(days/30.4)):null;
+  // Chỉ chi tiêu trong 12 tháng trước kỳ thu phí mới được tính → số tháng còn lại tối đa = afRecur
+  // (vd VietinBank miễn 2 năm đầu: thu phí 11/2028, nhưng chỉ chi từ 11/2027 mới tính → không chia đều cho 23 tháng)
+  const monthsLeft=days!=null?Math.min(card.afRecur||12,Math.max(1,Math.ceil(days/30.4))):null;
   let kind;
   if(!fee)kind="free";
   else if(afWaiveMember(card))kind="member";
@@ -5357,6 +5366,7 @@ function tx2Row(tx,showCard,isLive,showDateInline){
       refund?h("span",{className:"badge badge-warn"},"↩ Hoàn tiền"):null,
       derived?h("span",{className:"badge badge-muted"},"🔁 Tự động"):null,
       (card&&isCardExcluded(card,tx))?h("span",{className:"badge badge-warn",title:"MCC loại trừ — không tính CB"},"⛔ MCC "+txMcc(tx)):null,
+      (card&&!isCardExcluded(card,tx)&&catMccBlocked(card,tx))?h("span",{className:"badge badge-warn",title:tx.category+" của thẻ này chỉ nhận MCC "+(card.cashbackCategories.find(c=>c.category===tx.category).onlyMcc||[]).join("/")+" — không tính CB"},"⛔ MCC "+txMcc(tx)):null,
       !isLive?h("span",{className:"badge badge-muted"},"📦 Lưu trữ"):null));
   if(tx.fx&&tx.fx.cur&&card){
     const fee=txnFxFee(tx,card);
