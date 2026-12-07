@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612071403';</script>
+<script>window.CT_BUILD='v202612071527';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -3862,7 +3862,7 @@ function renderHomeTab(){
   rawCards.forEach(c=>{const t=getCycleTxns(c);sumSp+=t.reduce((s,x)=>s+x.amount,0);const cb=calcTotalCb(c,t);sumCb+=cb;const maxCb=maxCardCb(c);sumPot+=Math.max(maxCb-cb,0)});
   const heroPct=(sumCb+sumPot)>0?Math.min(sumCb/(sumCb+sumPot)*100,100):0;
   w.appendChild(h("div",{className:"hero"},
-    h("div",{className:"hero-lbl"},"Cashback kỳ này"),
+    h("div",{className:"hero-lbl"},"Cashback các kỳ đang chạy"),
     h("div",{className:"hero-num"},fmt(sumCb)+NBSP+"₫"),
     sumPot>0?h("div",{className:"hero-pot"},`còn có thể nhận thêm ${money(sumPot)}`,h("span",{style:{color:"var(--text3)",fontWeight:600}}," nếu chi đúng lĩnh vực"))
             :h("div",{className:"hero-pot",style:{color:"var(--green)"}},"✓ đã tối ưu toàn bộ thẻ"),
@@ -4640,14 +4640,22 @@ function cbMonthlyChart(cards){
   });
   const done=data.filter(m=>m.key!==curKey&&m.est>0);
   const tot=data.reduce((s,m)=>s+m.est,0),avg=done.length?Math.round(done.reduce((s,m)=>s+m.est,0)/done.length):0;
+  // Đường trung bình CB/tháng (chỉ tính các tháng đã kết thúc có CB) — nét đứt + nhãn ở góc phải
+  if(avg>0){
+    const ya=y(avg);
+    svg.appendChild(el("line",{x1:padL,x2:W,y1:ya,y2:ya,stroke:"var(--accent)","stroke-width":"1.2","stroke-dasharray":"4 3",opacity:".9","pointer-events":"none"}));
+    const lt=el("text",{x:W-2,y:ya-3,"text-anchor":"end","font-size":_cbChartN>6?"8":"9","font-weight":"700",fill:"var(--accent)","pointer-events":"none"});
+    lt.textContent="TB "+short(avg)+"/tháng";svg.appendChild(lt);
+  }
   const box=h("div",{className:"card-note",style:{margin:"0 0 12px"}},
     h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"8px",flexWrap:"wrap"}},
       h("div",{style:{fontWeight:"700"}},"💰 Cashback theo tháng"),
       h("div",{style:{display:"flex",gap:"4px"}},...[6,12].map(n=>h("button",{className:"chip"+(_cbChartN===n?" sel":""),style:{padding:"2px 10px",fontSize:"12px"},
         onClick:()=>{_cbChartN=n;_cbChartSel=null;render()}},n+" tháng")))),
-    h("div",{className:"hint",style:{margin:"2px 0 4px"}},_cbChartN+" tháng ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫"),avg?" · TB "+fmtK(avg)+"₫/tháng":""),
+    h("div",{className:"hint",style:{margin:"2px 0 0"}},_cbChartN+" tháng: tổng cashback ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫")),
+    avg?h("div",{className:"hint",style:{margin:"0 0 4px"}},"Trung bình cashback mỗi tháng: ",h("b",{style:{color:"var(--accent)"}},fmtK(avg)+"₫"),h("span",{style:{color:"var(--text3)"}}," (các tháng đã kết thúc)")):null,
     svg,
-    h("div",{className:"hint",style:{fontSize:"11px"}},"Tính từ giao dịch đã nhập, theo tháng kết thúc kỳ sao kê. Cột mờ = tháng hiện tại (chưa hết). Bấm vào cột để xem từng thẻ."));
+    h("div",{className:"hint",style:{fontSize:"11px"}},"Mỗi cột = cashback của các kỳ sao kê CHỐT trong tháng đó (tính từ giao dịch đã nhập) — khác với số \"các kỳ đang chạy\" ở Tổng quan. Cột mờ = tháng hiện tại (chưa hết). Nét đứt = trung bình. Bấm vào cột để xem từng thẻ."));
   const m=data.find(x=>x.key===_cbChartSel);
   if(m){
     const d=h("div",{style:{marginTop:"8px",borderTop:"1px solid var(--border)",paddingTop:"6px"}},
@@ -4671,7 +4679,7 @@ function tx2HistoryBranch(w){
   data.forEach(m=>{
     const [yy,mm]=m.key.split("-");
     w.appendChild(h("div",{className:"hist-month",style:{display:"flex",justifyContent:"space-between",gap:"8px",flexWrap:"wrap"}},
-      h("span",null,`Tháng ${+mm}/${yy}`),
+      h("span",null,`Kỳ chốt trong tháng ${+mm}/${yy}`),
       h("span",{style:{fontWeight:"600",fontSize:"12px"}},`chi ${fmtK(m.sp||0)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(m.est)}₫`))));
     m.rows.filter(r=>r.n>0).sort((a,b)=>b.est-a.est||b.sp-a.sp).forEach(r=>{
       const running=r.endKey>=today;
