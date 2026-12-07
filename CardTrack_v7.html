@@ -4165,6 +4165,13 @@ function splitVal(card,ct0,cat,a,opt){
     cb=(b?boostedTotal(card,after,b):calcTotalCb(card,after))-memo.base;
   }catch(e){cb=0}
   cb=Math.max(0,Math.round(cb));
+  // Khoản này giúp thẻ ĐẠT chi tiêu tối thiểu → "mở khoá" CB của các GD đã quẹt trong kỳ (trước đó = 0).
+  // Tách riêng để % hoàn hiển thị đúng của chính GD này (vd MyLife: 70K của GD + 244K mở khoá, không phải 44.8%).
+  let unlock=0;
+  try{
+    if(memo.unlockRaw==null)memo.unlockRaw=(card.minSpend>0&&!minSpendMet(card,ct0))?Math.round(calcTotalCbRaw(card,ct0)):0;
+    if(memo.unlockRaw>0&&minSpendMet(card,after))unlock=Math.min(cb,memo.unlockRaw);
+  }catch(e){}
   // KM chi vượt mốc
   let promo=0;const progs=[];
   memo.progs.forEach(p=>{
@@ -4175,7 +4182,7 @@ function splitVal(card,ct0,cat,a,opt){
   });
   let bonus=0;
   if(opt.usePtn){try{const st=memo.st||(memo.st=afStatus(card));if(st.kind==="need"&&st.days!=null&&st.days<=366&&a>=st.need)bonus=st.fee||0}catch(e){}}
-  return {cb,promo,bonus,v:cb+promo+bonus,boost:(b&&dayBoostHit(b,d))?b:null,progs};
+  return {cb,promo,bonus,unlock,v:cb+promo+bonus,boost:(b&&dayBoostHit(b,d))?b:null,progs};
 }
 function splitSolve(cards,total,cat,N,mcc,usePtn,date){
   const step=Math.max(100000,Math.ceil(total/120/100000)*100000);
@@ -4209,7 +4216,7 @@ function splitSolve(cards,total,cat,N,mcc,usePtn,date){
     alloc.forEach((a,i)=>{if(a>0){
       const r=splitVal(cards[i],cts[i],cat,a,{...opt,progAdd});
       progPromosFor(cards[i],date).forEach(p=>{progAdd[p.id]=(progAdd[p.id]||0)+a});
-      rows.push({card:cards[i],amt:a,cb:r.cb,promo:r.promo,bonus:r.bonus,boost:r.boost,progs:r.progs});
+      rows.push({card:cards[i],amt:a,cb:r.cb,promo:r.promo,bonus:r.bonus,unlock:r.unlock,boost:r.boost,progs:r.progs});
     }});
     rows.sort((x,y)=>(y.cb+y.promo+y.bonus)-(x.cb+x.promo+x.bonus));
     const sum=kk=>rows.reduce((s,r)=>s+r[kk],0);
@@ -4310,14 +4317,17 @@ function splitBranch(cards){
       h("b",null,`Chi tiết Option ${sel+1}`),
       h("span",{style:{color:"var(--green)",fontWeight:800,fontSize:"16px"}},"+"+money(o.v))));
     o.rows.forEach(x=>{
-      const pct=x.amt>0?((x.cb+x.promo)/x.amt*100):0;
+      const own=x.cb-(x.unlock||0)+x.promo;   // CB của CHÍNH khoản quẹt này (không gồm phần mở khoá)
+      const pct=x.amt>0?(own/x.amt*100):0;
       const row=h("div",{style:{borderTop:"1px solid var(--border)",padding:"8px 0"}},
         h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"center"}},
           h("span",{style:{fontWeight:700,fontSize:"14px",flex:1,minWidth:0}},`${x.card.name} •${x.card.last4}`),
           h("span",{className:"mono",style:{fontWeight:800}},money(x.amt))),
         h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"center",marginTop:"4px",fontSize:"13px"}},
-          h("span",{style:{color:(x.cb+x.promo)>0?"var(--green)":"var(--text3)"}},(x.cb+x.promo)>0?`Hoàn ${money(x.cb+x.promo)} (${pct.toFixed(1)}%)`:"Không hoàn"),
+          h("span",{style:{color:(x.cb+x.promo)>0?"var(--green)":"var(--text3)"}},
+            own>0?`Hoàn ${money(own)} (${pct.toFixed(1)}%)`:(x.unlock>0?"Hoàn 0 (GD này)":"Không hoàn")),
           h("button",{className:"chip",style:{minHeight:"32px",padding:"4px 12px"},onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,addCardId:x.card.id,addCategory:_spl.cat,addAmount:String(x.amt),addShop:"",addMcc:_spl.mcc.length===4?_spl.mcc:"",addDate:r.date,addFromCard:null})},"Nhập GD")),
+        x.unlock>0?h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🔓 Đủ chi tiêu tối thiểu ${fmtK(x.card.minSpend)}/kỳ → nhận thêm ${money(x.unlock)} CB của các GD đã quẹt trong kỳ (đang bị treo)`):null,
         x.boost?h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🎉 Đã tính ${x.boost.label} (ngày quẹt hợp lệ, trần ${fmtK(x.boost.max)}/tháng)`):null,
         ...(x.progs||[]).map(p=>h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🏷 ${p.title}: +${money(p.add)}`)),
         x.bonus>0?h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🎟 Đủ mốc miễn phí thường niên (+${money(x.bonus)})`):null);
