@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612071118';</script>
+<script>window.CT_BUILD='v202612071343';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -4065,12 +4065,13 @@ function renderAdviceTab(){
 
   // ── Segmented: tư vấn tức thời 1 giao dịch, kế hoạch cả tháng, hoặc tra MCC/shop ──
   const seg=h("div",{className:"seg"});
-  [["txn","1 giao dịch"],["plan","Kế hoạch tháng"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
+  [["txn","1 giao dịch"],["plan","Kế hoạch tháng"],["split","✂️ Chia"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
     seg.appendChild(h("button",{className:"seg-btn"+(_plMode===k?" on":""),
       onClick:()=>{if(_plMode!==k){_plMode=k;render()}}},l)));
   w.appendChild(seg);
 
   if(_plMode==="plan"){w.appendChild(advPlanBranch(cards));return w}
+  if(_plMode==="split"){w.appendChild(splitBranch(cards));return w}
   if(_plMode==="mcc"){w.appendChild(advMccLookup());return w}
   if(_plMode==="addshop"){w.appendChild(advAddShop());return w}
 
@@ -4106,6 +4107,221 @@ function renderAdviceTab(){
 
   // ── 4. TRA SHOP ──
   w.appendChild(advShopSection());
+  return w;
+}
+
+// ═══ ✂️ CHIA KHOẢN CHI LỚN — chia 1 khoản (vd học phí 60tr) ra tối đa N lần quẹt trên các thẻ để tối đa CB ═══
+// Giá trị mỗi phương án = CB tăng thêm thực sự của thẻ (so tổng CB kỳ trước/sau → tôn trọng cap, max chung, bậc,
+// min-spend, combo, MCC loại trừ/onlyMcc, GD tối thiểu) + (tuỳ chọn) phí thường niên được miễn nếu khoản này đủ mốc.
+// Tối ưu bằng quy hoạch động (DP) theo bước tiền → bắt được các mốc nhảy bậc (vd Shinhan ≥15tr) mà tham lam bỏ sót.
+let _spl={amt:"",cat:"",n:4,mcc:"",ptn:true,off:[],res:null,date:""};
+// KM nhân hệ số theo NGÀY quẹt (chỉ dùng cho phần chia khoản lớn — phần còn lại của app vẫn tính mức thường).
+// mult: hệ số CB trong ngày hợp lệ; max: trần tổng CB/tháng khi có KM; weekdays: 0=CN..6=T7.
+const DAY_BOOSTS=[
+  {promoId:"promo-vtb-festival-2026",cardId:"vtb-cashback",start:"2026-10-30",end:"2026-12-31",mult:2,max:700000,
+   weekdays:[5,6,0],dates:["2026-11-11","2026-12-12"],ranges:[["2026-11-26","2026-11-30"],["2026-12-24","2026-12-31"]],
+   label:"Happy Festival x2"}
+];
+function dayBoostOf(card,dateStr){return DAY_BOOSTS.find(b=>b.cardId===card.id&&dateStr>=b.start&&dateStr<=b.end)||null}
+function dayBoostHit(b,d){
+  if(!b||!d||d<b.start||d>b.end)return false;
+  if((b.dates||[]).includes(d))return true;
+  if((b.ranges||[]).some(r=>d>=r[0]&&d<=r[1]))return true;
+  return (b.weekdays||[]).includes(parseLocalDate(d).getDay());
+}
+// Tổng CB của thẻ trong kỳ khi có KM nhân hệ số theo ngày: CB thường + (mult-1)×CB của từng GD rơi vào ngày hợp lệ, kẹp trần KM
+function boostedTotal(card,list,b){
+  const base=calcTotalCb(card,list);if(!b||base<=0)return base;
+  let extra=0;list.forEach(t=>{if(dayBoostHit(b,t.date)&&!isRefund(t))extra+=calcTxnCb(t,card,list)*(b.mult-1)});
+  return Math.min(base+extra,b.max);
+}
+// KM dạng "hoàn % trên phần chi VƯỢT mốc" (p.prog, vd UOB Chi tiêu hết ý) đang chạy tại ngày dateStr cho thẻ này
+function progPromosFor(card,dateStr){
+  return (state.promos||[]).filter(p=>p&&p.prog&&p.start&&p.end&&dateStr>=p.start&&dateStr<=p.end&&promoCardIds(p.prog).includes(card.id));
+}
+const _progSpendCache={};
+function progSpend(p){   // chi tiêu hợp lệ ĐÃ CÓ trong đợt (giống promoProgNode)
+  if(_progSpendCache[p.id]!=null)return _progSpendCache[p.id];
+  const g=p.prog,ids=promoCardIds(g),ex=(g.excludeMcc||[]).map(String);
+  const s=Math.max(allTxns().filter(t=>ids.includes(t.cardId)&&t.date>=p.start&&t.date<=p.end&&!t.insId&&!t.recId&&!t.provKey)
+    .filter(t=>{const m=txMcc(t);return !(m&&ex.includes(m))}).reduce((a,t)=>a+t.amount,0),0);
+  return _progSpendCache[p.id]=s;
+}
+function progEarned(g,s){return Math.min(Math.max(s-(g.base||0),0)*(g.rate||0),g.max||0)}
+// opt={mcc,usePtn,date,progAdd} — progAdd: chi tiêu đã phân cho thẻ khác cùng đợt KM (tính tuần tự khi KM gộp nhiều thẻ)
+function splitVal(card,ct0,cat,a,opt){
+  if(a<=0)return {cb:0,promo:0,bonus:0,v:0,boost:null,progs:[]};
+  const d=opt.date||toLocalDateStr(new Date());
+  const tx={id:"tx-split",cardId:card.id,category:cat,amount:a,date:d};
+  if(opt.mcc)tx.mcc=opt.mcc;
+  const after=[...ct0,tx];
+  let cb=0;const b=dayBoostOf(card,d);
+  try{cb=b?boostedTotal(card,after,b)-boostedTotal(card,ct0,b):calcTotalCb(card,after)-calcTotalCb(card,ct0)}catch(e){cb=0}
+  cb=Math.max(0,Math.round(cb));
+  // KM chi vượt mốc
+  let promo=0;const progs=[];
+  progPromosFor(card,d).forEach(p=>{
+    const ex=(p.prog.excludeMcc||[]).map(String);if(opt.mcc&&ex.includes(String(opt.mcc)))return;
+    const s0=progSpend(p)+((opt.progAdd||{})[p.id]||0);
+    const add=Math.round(progEarned(p.prog,s0+a)-progEarned(p.prog,s0));
+    if(add>0){promo+=add;progs.push({title:p.title,add})}
+  });
+  let bonus=0;
+  if(opt.usePtn){try{const st=afStatus(card);if(st.kind==="need"&&st.days!=null&&st.days<=366&&a>=st.need)bonus=st.fee||0}catch(e){}}
+  return {cb,promo,bonus,v:cb+promo+bonus,boost:(b&&dayBoostHit(b,d))?b:null,progs};
+}
+function splitSolve(cards,total,cat,N,mcc,usePtn,date){
+  const step=Math.max(100000,Math.ceil(total/120/100000)*100000);
+  const K=Math.floor(total/step),rem=total-K*step;
+  if(K<1)return null;
+  Object.keys(_progSpendCache).forEach(k=>delete _progSpendCache[k]);
+  const opt={mcc,usePtn,date};
+  const m=cards.length,W=K+1,NEG=-1e15;
+  const ref=parseLocalDate(date);
+  const cts=cards.map(c=>getCycleTxns(c,ref));
+  const vals=cards.map((c,i)=>{const a=new Float64Array(W);for(let x=1;x<=K;x++)a[x]=splitVal(c,cts[i],cat,x*step,opt).v;return a});
+  let best=new Float64Array((N+1)*W).fill(NEG);best[0]=0;
+  const choice=[];
+  for(let i=0;i<m;i++){
+    const nb=Float64Array.from(best),ch=new Int16Array((N+1)*W),vi=vals[i];
+    for(let u=1;u<=N;u++)for(let k=1;k<=K;k++){
+      let bv=nb[u*W+k],bx=0;
+      for(let x=1;x<=k;x++){const p=best[(u-1)*W+k-x];if(p<=NEG)continue;const v=p+vi[x];if(v>bv+0.5){bv=v;bx=x}}
+      if(bx){nb[u*W+k]=bv;ch[u*W+k]=bx}
+    }
+    best=nb;choice.push(ch);
+  }
+  // Dựng phương án tốt nhất dùng ĐÚNG u thẻ (truy vết bảng DP)
+  const build=u0=>{
+    if(best[u0*W+K]<=NEG)return null;
+    const alloc=new Array(m).fill(0);let u=u0,k=K;
+    for(let i=m-1;i>=0&&u>0;i--){const x=choice[i][u*W+k];if(x>0){alloc[i]=x*step;u--;k-=x}}
+    if(rem>0){let bi=0;alloc.forEach((a,i)=>{if(a>alloc[bi])bi=i});alloc[bi]+=rem}
+    // Tính lại chi tiết TUẦN TỰ: KM chi vượt mốc gộp nhiều thẻ (vd mọi thẻ UOB) không bị đếm 2 lần
+    const rows=[],progAdd={};
+    alloc.forEach((a,i)=>{if(a>0){
+      const r=splitVal(cards[i],cts[i],cat,a,{...opt,progAdd});
+      progPromosFor(cards[i],date).forEach(p=>{progAdd[p.id]=(progAdd[p.id]||0)+a});
+      rows.push({card:cards[i],amt:a,cb:r.cb,promo:r.promo,bonus:r.bonus,boost:r.boost,progs:r.progs});
+    }});
+    rows.sort((x,y)=>(y.cb+y.promo+y.bonus)-(x.cb+x.promo+x.bonus));
+    const sum=kk=>rows.reduce((s,r)=>s+r[kk],0);
+    const o={rows,n:rows.length,cb:sum("cb"),promo:sum("promo"),bonus:sum("bonus")};o.v=o.cb+o.promo+o.bonus;return o;
+  };
+  // Mỗi số thẻ 1 phương án; bỏ phương án nhiều thẻ hơn mà KHÔNG lợi hơn phương án ít thẻ
+  const opts=[];let lastV=-1;
+  for(let u=1;u<=N;u++){const o=build(u);if(!o)continue;if(o.v>lastV+0.5){opts.push(o);lastV=o.v}}
+  if(!opts.length)return null;
+  opts.sort((a,b)=>b.v-a.v);
+  opts.forEach(o=>o.kind=o.n===1?"Quẹt 1 thẻ":`Chia ${o.n} thẻ`);
+  // Phương án DỰ PHÒNG: như phương án tốt nhất nhưng bỏ thẻ hoàn nhiều nhất (phòng khi thẻ đó quẹt không được / hết hạn mức)
+  const top=opts[0];
+  if(top.rows.length&&cards.length>1&&!_spl._inBackup){
+    const drop=top.rows[0].card;
+    _spl._inBackup=true;
+    try{const b=splitSolve(cards.filter(c=>c.id!==drop.id),total,cat,N,mcc,usePtn,date);
+      if(b&&b.opts[0]){const o=b.opts[0];o.kind=`Dự phòng — không dùng ${shortCardName(drop)}`;o.backup=true;opts.push(o)}}
+    finally{_spl._inBackup=false}
+  }
+  return {opts,step,total,date};
+}
+function splitBranch(cards){
+  const w=h("div",null);
+  w.appendChild(h("p",{className:"hint",style:{marginTop:"0"}},"Chia 1 khoản chi lớn (học phí, bảo hiểm, đồ điện máy…) ra nhiều lần quẹt trên các thẻ để được hoàn nhiều nhất."));
+  // Số tiền
+  const pAmt=parseAmount(_spl.amt),okAmt=!isNaN(pAmt)&&pAmt>0;
+  const amtIn=h("input",{type:"text",inputmode:"numeric",className:"input input-amt",id:"spl-amt",placeholder:"0",autocomplete:"off",
+    value:fmtAmtDisplay(_spl.amt),onInput:e=>amtMaskInput(e,f=>{_spl.amt=f;_spl.res=null},()=>{const v=parseAmount(_spl.amt),ec=document.getElementById("spl-amt-echo");if(ec)ec.textContent=(!isNaN(v)&&v>0)?`= ${fmt(v)}${NBSP}₫`:""})});
+  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"spl-amt"},"Tổng số tiền cần chi"),amtIn,
+    h("div",{id:"spl-amt-echo",className:"amt-echo"},okAmt?`= ${fmt(pAmt)}${NBSP}₫`:"")));
+  // Lĩnh vực
+  const cats=[...new Set(cards.flatMap(c=>c.cashbackCategories.map(x=>x.category)))].sort((a,b)=>a.localeCompare(b,'vi'));
+  if(!_spl.cat||!cats.includes(_spl.cat))_spl.cat=cats.includes("Giáo dục")?"Giáo dục":cats[0];
+  w.appendChild(h("label",{className:"lbl"},"Lĩnh vực"));
+  const cw=h("div",{className:"cat-filter scroll-x"});
+  [_spl.cat,...cats.filter(c=>c!==_spl.cat)].forEach(c=>cw.appendChild(h("button",{className:"chip"+(_spl.cat===c?" sel":""),onClick:()=>{_spl.cat=c;_spl.res=null;render()}},(CAT_ICONS[c]||"📦")+" "+c)));
+  w.appendChild(cw);
+  // Số lần quẹt
+  w.appendChild(h("label",{className:"lbl",style:{marginTop:"10px",display:"block"}},"Quẹt tối đa mấy thẻ"));
+  const nw=h("div",{className:"chip-row"});
+  [1,2,3,4,5,6].forEach(n=>nw.appendChild(h("button",{className:"chip"+(_spl.n===n?" sel":""),onClick:()=>{_spl.n=n;_spl.res=null;render()}},String(n))));
+  w.appendChild(nw);
+  // MCC (tuỳ chọn)
+  const mccIn=h("input",{type:"text",inputmode:"numeric",maxlength:"4",className:"input",id:"spl-mcc",placeholder:"VD: 8220 (để trống nếu chưa biết)",value:_spl.mcc,
+    onInput:e=>{_spl.mcc=e.target.value.replace(/[^\d]/g,"").slice(0,4);e.target.value=_spl.mcc;_spl.res=null}});
+  w.appendChild(h("div",{className:"fg",style:{marginTop:"10px"}},h("label",{className:"lbl",htmlFor:"spl-mcc"},"MCC của nơi quẹt (nếu biết)"),mccIn));
+  // Ngày quẹt — quyết định kỳ sao kê, KM theo ngày (T6–CN…) và đợt KM đang chạy
+  const today=toLocalDateStr(new Date());
+  if(!_spl.date||_spl.date<today)_spl.date=today;
+  const maxD=toLocalDateStr(new Date(Date.now()+90*864e5));
+  const dIn=h("input",{type:"date",className:"input",id:"spl-date",value:_spl.date,min:today,max:maxD,
+    onChange:e=>{_spl.date=e.target.value||today;_spl.res=null;render()}});
+  const wd=["CN","T2","T3","T4","T5","T6","T7"][parseLocalDate(_spl.date).getDay()];
+  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"spl-date"},`Ngày quẹt (${wd})`),dIn));
+  // PTN
+  const cb=h("input",{type:"checkbox",id:"spl-ptn",checked:_spl.ptn,onChange:e=>{_spl.ptn=e.target.checked;_spl.res=null;render()}});
+  w.appendChild(h("label",{htmlFor:"spl-ptn",style:{display:"flex",gap:"8px",alignItems:"center",margin:"4px 0 10px",fontSize:"14px",cursor:"pointer"}},cb,"Tính cả lợi ích miễn phí thường niên (khoản chi giúp đủ mốc)"));
+  // Thẻ tham gia
+  const cand=cards.filter(c=>c.cashbackCategories.some(x=>x.category===_spl.cat)||progPromosFor(c,_spl.date).length>0||(_spl.ptn&&(()=>{try{const s=afStatus(c);return s.kind==="need"&&s.days!=null&&s.days<=366}catch{return false}})()));
+  w.appendChild(h("label",{className:"lbl"},"Thẻ được dùng (bấm để bỏ thẻ không quẹt được)"));
+  const tw=h("div",{className:"chip-row",style:{flexWrap:"wrap"}});
+  cand.forEach(c=>{const off=_spl.off.includes(c.id);
+    tw.appendChild(h("button",{className:"chip"+(off?"":" sel"),style:off?{opacity:.5,textDecoration:"line-through"}:null,
+      onClick:()=>{_spl.off=off?_spl.off.filter(x=>x!==c.id):[..._spl.off,c.id];_spl.res=null;render()}},`${shortCardName(c)} •${c.last4}`))});
+  w.appendChild(tw);
+  // Nút tính
+  w.appendChild(h("div",{style:{margin:"14px 0 8px"}},h("button",{className:"submit",style:{background:"var(--accent2)",color:"#fff",opacity:1},onClick:()=>{
+    const T=parseAmount(_spl.amt);
+    if(isNaN(T)||T<=0){showToast("Nhập số tiền trước");return}
+    const use=cand.filter(c=>!_spl.off.includes(c.id));
+    if(!use.length){showToast("Chưa có thẻ nào để chia");return}
+    _spl.res=splitSolve(use,Math.round(T),_spl.cat,_spl.n,_spl.mcc.length===4?_spl.mcc:"",_spl.ptn,_spl.date);_spl.sel=0;
+    buzz(12);render();
+    setTimeout(()=>{const el=document.getElementById("spl-res");if(el)el.scrollIntoView({behavior:"smooth",block:"start"})},60);
+  }},"Tính phương án tốt nhất")));
+  // Kết quả
+  const r=_spl.res;
+  if(r&&r.opts){
+    const sel=Math.min(_spl.sel||0,r.opts.length-1),o=r.opts[sel];
+    // ── Danh sách option ──
+    const ol=h("div",{id:"spl-res",style:{display:"flex",flexDirection:"column",gap:"6px",marginBottom:"10px",scrollMarginTop:"8px"}});
+    r.opts.forEach((op,i)=>{
+      const on=i===sel,diff=op.v-r.opts[0].v;
+      ol.appendChild(h("button",{onClick:()=>{_spl.sel=i;render()},
+        style:{textAlign:"left",cursor:"pointer",fontFamily:"var(--font-body)",color:"var(--text)",padding:"10px 12px",borderRadius:"10px",
+          border:on?"1.5px solid var(--accent)":"1px solid var(--border2)",background:on?"var(--accentBg)":"var(--card-bg)"}},
+        h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"8px"}},
+          h("b",{style:{fontSize:"14px"}},`Option ${i+1}`+(i===0?" ⭐":"")+` · ${op.kind}`),
+          h("span",{style:{color:"var(--green)",fontWeight:800,whiteSpace:"nowrap"}},"+"+money(op.v))),
+        h("div",{style:{fontSize:"12px",color:"var(--text2)",marginTop:"3px"}},
+          op.rows.map(x=>`${shortCardName(x.card)} ${fmtK(x.amt)}`).join(" · ")+(i>0&&diff<0?`  (ít hơn ${fmtK(-diff)})`:""))));
+    });
+    w.appendChild(ol);
+    // ── Chi tiết option đang chọn ──
+    const box=h("div",{style:{border:"1px solid var(--border2)",borderRadius:"12px",padding:"12px",background:"var(--card-bg)"}});
+    box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"8px"}},
+      h("b",null,`Chi tiết Option ${sel+1}`),
+      h("span",{style:{color:"var(--green)",fontWeight:800,fontSize:"16px"}},"+"+money(o.v))));
+    o.rows.forEach(x=>{
+      const pct=x.amt>0?((x.cb+x.promo)/x.amt*100):0;
+      const row=h("div",{style:{borderTop:"1px solid var(--border)",padding:"8px 0"}},
+        h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"center"}},
+          h("span",{style:{fontWeight:700,fontSize:"14px",flex:1,minWidth:0}},`${x.card.name} •${x.card.last4}`),
+          h("span",{className:"mono",style:{fontWeight:800}},money(x.amt))),
+        h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"center",marginTop:"4px",fontSize:"13px"}},
+          h("span",{style:{color:(x.cb+x.promo)>0?"var(--green)":"var(--text3)"}},(x.cb+x.promo)>0?`Hoàn ${money(x.cb+x.promo)} (${pct.toFixed(1)}%)`:"Không hoàn"),
+          h("button",{className:"chip",style:{minHeight:"32px",padding:"4px 12px"},onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,detailCardId:null,addCardId:x.card.id,addCategory:_spl.cat,addAmount:String(x.amt),addShop:"",addMcc:_spl.mcc.length===4?_spl.mcc:"",addDate:r.date,addFromCard:null})},"Nhập GD")),
+        x.boost?h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🎉 Đã tính ${x.boost.label} (ngày quẹt hợp lệ, trần ${fmtK(x.boost.max)}/tháng)`):null,
+        ...(x.progs||[]).map(p=>h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🏷 ${p.title}: +${money(p.add)}`)),
+        x.bonus>0?h("div",{style:{fontSize:"12px",color:"var(--accent)",marginTop:"2px"}},`🎟 Đủ mốc miễn phí thường niên (+${money(x.bonus)})`):null);
+      box.appendChild(row);
+    });
+    box.appendChild(h("div",{style:{borderTop:"1px solid var(--border)",paddingTop:"8px",fontSize:"13px",color:"var(--text2)"}},
+      `Cashback thẻ: ${money(o.cb)}`+(o.promo>0?` · KM theo đợt: ${money(o.promo)}`:"")+(o.bonus>0?` · Miễn PTN: ${money(o.bonus)}`:"")));
+    w.appendChild(box);
+    w.appendChild(h("p",{className:"hint",style:{marginTop:"8px"}},
+      `Ước tính cho ngày quẹt ${fmtDateVi(r.date)}, theo kỳ sao kê chứa ngày đó và giao dịch đã nhập; chia theo bước ${fmtK(r.step)}. Đã gồm KM nhân hệ số theo ngày và KM chi vượt mốc đang chạy. Kiểm tra hạn mức thẻ và MCC thực tế trước khi quẹt.`));
+  }
   return w;
 }
 
