@@ -529,7 +529,7 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 .pl-catrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border2)}
 .pl-catrow:last-child{border-bottom:none}
 .pl-catlbl{flex:1;font-size:14px;font-weight:600;color:var(--text2);font-family:var(--font-body)}
-.pl-catin{width:112px;flex-shrink:0;text-align:right;font-family:var(--font-mono)}
+.pl-catin{width:140px;flex-shrink:0;text-align:right;font-family:var(--font-mono);padding-left:8px;padding-right:10px}
 .pl-btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .pl-cardblk{margin-bottom:var(--s2)}
 .pl-cardhead{display:flex;align-items:center;gap:9px;padding:2px 2px 8px}
@@ -2831,6 +2831,8 @@ function h(tag,attrs,...ch){
     else if(k.startsWith("on"))el.addEventListener(k.slice(2).toLowerCase(),v);
     else if(k==="className")el.className=v;
     else if(k==="value")dv=v;
+    // Thuộc tính boolean: setAttribute("checked",false) vẫn là ĐANG tick → gán qua property
+    else if(k==="checked"||k==="disabled"||k==="selected"||k==="readOnly"||k==="readonly")el[k==="readonly"?"readOnly":k]=!!v&&v!=="false";
     else el.setAttribute(k,v);
   }
   for(const c of ch.flat()){if(c==null||c===false)continue;el.appendChild(typeof c==="string"||typeof c==="number"?document.createTextNode(String(c)):c)}
@@ -4034,9 +4036,7 @@ function txnListNode(txns,opts){
 
 
 // ── biến module (KHÔNG persist — xem chú thích đầu file) ──
-let _plMode="txn";        // "txn" | "plan"
-let _plAmts=null;         // {category:"chuỗi đang gõ"} — null = chưa khởi tạo lần nào
-let _plTimer=null;        // debounce cho patch kết quả khi đang gõ
+let _plMode="txn";        // "txn" | "split" | "mcc" | "addshop"
 
 // Autofocus ô số tiền chỉ khi màn còn trống (chưa gõ gì) và không đang gõ ở input khác —
 // tránh cướp focus giữa lúc người dùng đang gõ ô tìm shop.
@@ -4065,12 +4065,11 @@ function renderAdviceTab(){
 
   // ── Segmented: tư vấn tức thời 1 giao dịch, kế hoạch cả tháng, hoặc tra MCC/shop ──
   const seg=h("div",{className:"seg"});
-  [["txn","1 giao dịch"],["plan","Kế hoạch tháng"],["split","✂️ Chia"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
+  [["txn","1 giao dịch"],["split","✂️ Chia khoản lớn"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
     seg.appendChild(h("button",{className:"seg-btn"+(_plMode===k?" on":""),
       onClick:()=>{if(_plMode!==k){_plMode=k;render()}}},l)));
   w.appendChild(seg);
 
-  if(_plMode==="plan"){w.appendChild(advPlanBranch(cards));return w}
   if(_plMode==="split"){w.appendChild(splitBranch(cards));return w}
   if(_plMode==="mcc"){w.appendChild(advMccLookup());return w}
   if(_plMode==="addshop"){w.appendChild(advAddShop());return w}
@@ -4155,19 +4154,27 @@ function splitVal(card,ct0,cat,a,opt){
   const tx={id:"tx-split",cardId:card.id,category:cat,amount:a,date:d};
   if(opt.mcc)tx.mcc=opt.mcc;
   const after=[...ct0,tx];
-  let cb=0;const b=dayBoostOf(card,d);
-  try{cb=b?boostedTotal(card,after,b)-boostedTotal(card,ct0,b):calcTotalCb(card,after)-calcTotalCb(card,ct0)}catch(e){cb=0}
+  // Phần "trước khi quẹt" của thẻ không đổi giữa các mức tiền → tính 1 lần/thẻ (opt.cache), trước đây tính lại hàng nghìn lần
+  const ck=opt.cache&&opt.cache[card.id+"|"+d];
+  const memo=ck||{b:dayBoostOf(card,d),progs:progPromosFor(card,d),st:null,base:null};
+  if(opt.cache&&!ck)opt.cache[card.id+"|"+d]=memo;
+  const b=memo.b;
+  let cb=0;
+  try{
+    if(memo.base==null)memo.base=b?boostedTotal(card,ct0,b):calcTotalCb(card,ct0);
+    cb=(b?boostedTotal(card,after,b):calcTotalCb(card,after))-memo.base;
+  }catch(e){cb=0}
   cb=Math.max(0,Math.round(cb));
   // KM chi vượt mốc
   let promo=0;const progs=[];
-  progPromosFor(card,d).forEach(p=>{
+  memo.progs.forEach(p=>{
     const ex=(p.prog.excludeMcc||[]).map(String);if(opt.mcc&&ex.includes(String(opt.mcc)))return;
     const s0=progSpend(p)+((opt.progAdd||{})[p.id]||0);
     const add=Math.round(progEarned(p.prog,s0+a)-progEarned(p.prog,s0));
     if(add>0){promo+=add;progs.push({title:p.title,add})}
   });
   let bonus=0;
-  if(opt.usePtn){try{const st=afStatus(card);if(st.kind==="need"&&st.days!=null&&st.days<=366&&a>=st.need)bonus=st.fee||0}catch(e){}}
+  if(opt.usePtn){try{const st=memo.st||(memo.st=afStatus(card));if(st.kind==="need"&&st.days!=null&&st.days<=366&&a>=st.need)bonus=st.fee||0}catch(e){}}
   return {cb,promo,bonus,v:cb+promo+bonus,boost:(b&&dayBoostHit(b,d))?b:null,progs};
 }
 function splitSolve(cards,total,cat,N,mcc,usePtn,date){
@@ -4175,7 +4182,7 @@ function splitSolve(cards,total,cat,N,mcc,usePtn,date){
   const K=Math.floor(total/step),rem=total-K*step;
   if(K<1)return null;
   Object.keys(_progSpendCache).forEach(k=>delete _progSpendCache[k]);
-  const opt={mcc,usePtn,date};
+  const opt={mcc,usePtn,date,cache:{}};
   const m=cards.length,W=K+1,NEG=-1e15;
   const ref=parseLocalDate(date);
   const cts=cards.map(c=>getCycleTxns(c,ref));
@@ -4479,322 +4486,6 @@ function advRenderShopList(el){
   if(filtered.length>shown.length)el.appendChild(h("p",{className:"adv-cut"},`Đang hiện ${shown.length}/${filtered.length} shop — gõ cụ thể hơn để thu hẹp.`));
 }
 
-// ═══════════════════════════ 4.14 PLANNER CẢ THÁNG, ĐA THẺ ═══════════════════════════
-// Bài toán: "tháng này tôi dự chi X ở các lĩnh vực này, nên chia lên thẻ nào để tổng CB lớn nhất?"
-// — có xét cả 6 thẻ yêu cầu min-spend (Shinhan×2 3tr, MSB Online×2 3tr, CIMB 3tr, LPB 8tr)
-// và 3 thẻ nhảy bậc ở 10tr (HDB EZ Speed, VIB Online Plus×2).
-
-// Hook cho fragment "points": trả về node nhỏ (hoặc null) hiện thêm giá trị điểm/miles của
-// (thẻ, lĩnh vực, số tiền). Bản mặc định dùng estTxnValue có sẵn — points có thể đè lại hàm
-// này để làm UI phong phú hơn, miễn giữ đúng chữ ký advValueLine(card,cat,amt).
-
-// Khoá DOM an toàn từ tên lĩnh vực tiếng Việt (cho data-fid).
-function plSafeKey(cat){return advNorm(cat).replace(/[^a-z0-9]+/g,"-")}
-
-// Lĩnh vực mà bất kỳ thẻ nào trong `cards` có cashback (giống hệt cats ở nhánh "1 giao dịch").
-function plCatsOf(cards){
-  return [...new Set(cards.flatMap(c=>c.cashbackCategories.map(x=>x.category)))].sort((a,b)=>a.localeCompare(b,'vi'));
-}
-
-// Mặc định điền sẵn = chi tiêu THÁNG TRƯỚC (tháng lịch) của chính lĩnh vực đó, gộp mọi thẻ.
-// Dùng allTxns() (kỳ hiện tại + kho lưu trữ) lọc theo monthKey THÁNG TRƯỚC.
-function plAmtsInit(cats){
-  const now=new Date();
-  const pmk=monthKey(new Date(now.getFullYear(),now.getMonth()-1,1));
-  const o={};
-  cats.forEach(cat=>{
-    const sum=allTxns().filter(t=>t.category===cat&&(t.date||"").slice(0,7)===pmk)
-      .reduce((s,t)=>s+t.amount,0);
-    o[cat]=sum>0?String(Math.round(sum)).replace(/\B(?=(\d{3})+(?!\d))/g,"."):"";
-  });
-  return o;
-}
-
-// ── Nhánh UI "Kế hoạch tháng" ──
-function advPlanBranch(cards){
-  const w=h("div",null);
-  const cats=plCatsOf(cards);
-  if(!cats.length){
-    w.appendChild(h("p",{className:"empty"},"// các thẻ đang theo dõi chưa có lĩnh vực cashback nào"));
-    return w;
-  }
-  if(_plAmts===null)_plAmts=plAmtsInit(cats);   // lần đầu mở tab trong phiên → điền sẵn tháng trước
-  cats.forEach(c=>{if(!(c in _plAmts))_plAmts[c]=""});   // lĩnh vực mới xuất hiện (đổi bộ thẻ theo dõi)
-
-  w.appendChild(h("p",{className:"pl-seg-hint"},
-    "Nhập dự kiến chi theo lĩnh vực cho cả tháng — app tự chia lên các thẻ đang theo dõi để tổng cashback lớn nhất, có xét cả chi tiêu tối thiểu và mốc lên bậc. Không lưu lại giữa các lần mở app."));
-
-  const box=h("div",{className:"panel"});
-  box.appendChild(h("div",{className:"lbl"},"Dự kiến chi tiêu tháng này"));
-  cats.forEach(cat=>{
-    box.appendChild(h("div",{className:"pl-catrow"},
-      h("span",{className:"pl-catlbl"},(CAT_ICONS[cat]||"📦")+" "+cat),
-      h("input",{type:"text",inputmode:"decimal",className:"input pl-catin",
-        "data-fid":"pl-amt-"+plSafeKey(cat),placeholder:"0",autocomplete:"off",
-        value:_plAmts[cat]||"",
-        onInput:e=>{
-          // Format nhóm nghìn khi đang gõ, giữ đúng vị trí caret bằng cách đếm chữ số trước caret.
-          const el=e.target, old=el.value, caret=el.selectionStart;
-          if(/[a-z]/i.test(old)){ _plAmts[cat]=old; plPatchResult(); return; }  // giữ cú pháp tắt "3tr"/"500k"
-          const digitsBefore=old.slice(0,caret).replace(/[^\d]/g,"").length;
-          const digits=old.replace(/[^\d]/g,"");
-          const f=digits?digits.replace(/\B(?=(\d{3})+(?!\d))/g,"."):"";
-          el.value=f; _plAmts[cat]=f;
-          let pos=0,seen=0;
-          while(pos<f.length&&seen<digitsBefore){ if(/\d/.test(f[pos]))seen++; pos++; }
-          el.setSelectionRange(pos,pos);
-          plPatchResult();
-        }})));
-  });
-  const btnRow=h("div",{className:"pl-btnrow"});
-  btnRow.appendChild(h("button",{className:"chip",onClick:()=>{_plAmts=plAmtsInit(cats);render()}},
-    "↺ Dùng số tháng trước"));
-  btnRow.appendChild(h("button",{className:"chip",onClick:()=>{cats.forEach(c=>_plAmts[c]="");render()}},
-    "Xoá hết"));
-  box.appendChild(btnRow);
-  w.appendChild(box);
-
-  const rw=h("div",{id:"pl-result",style:{marginTop:"var(--s3)"}});
-  plRenderResult(rw,cards);
-  w.appendChild(rw);
-  return w;
-}
-
-// Patch tại chỗ khi gõ số tiền (debounce 220ms) — không setState/render để không mất focus ô đang gõ.
-function plPatchResult(){
-  if(_plTimer)clearTimeout(_plTimer);
-  _plTimer=setTimeout(()=>{
-    const el=document.getElementById("pl-result");
-    if(el){el.innerHTML="";plRenderResult(el,selectedCards())}
-  },220);
-}
-
-function plRenderResult(el,cards){
-  const cats=plCatsOf(cards);
-  const amtsMap={};
-  cats.forEach(cat=>{const v=parseAmount(_plAmts?_plAmts[cat]:"");if(!isNaN(v)&&v>0)amtsMap[cat]=v});
-  if(!Object.keys(amtsMap).length){
-    el.appendChild(h("div",{className:"es"},h("div",{className:"es-ic"},"📅"),
-      h("div",{className:"es-t"},"Lập kế hoạch chi tiêu cả tháng"),
-      h("div",{className:"es-s"},"Nhập số tiền dự chi ở các lĩnh vực phía trên — app xếp lịch chi lên từng thẻ để tổng cashback lớn nhất."),
-      h("button",{className:"es-btn",onClick:()=>{_plAmts=plAmtsInit(cats);render()}},"↺ Dùng số tháng trước")));
-    return;
-  }
-  const usableCards=cards.filter(c=>c.cashbackCategories.length>0);
-  const _milesSec=(typeof ptEmptyCardsSection==="function")?ptEmptyCardsSection():null;
-  if(!usableCards.length){
-    el.appendChild(h("p",{className:"empty"},"// không thẻ theo dõi nào có cashback"));
-    if(_milesSec)el.appendChild(_milesSec);
-    return;
-  }
-  const res=plCompute(usableCards,amtsMap);
-  el.appendChild(plResultNode(res));
-  if(_milesSec)el.appendChild(_milesSec);
-}
-
-// ── 2. Cắt số tiền mỗi lĩnh vực thành các "lát" để phân bổ dần ──
-// Kích lát ~ 1/20 số tiền, kẹp [100K, 500K]. Nếu tổng lát toàn kế hoạch > CAP_TOTAL (200) thì
-// co giãn kích lát lên đều cho mọi lĩnh vực để không treo UI (báo `capped=true` cho UI biết).
-function plBuildSlices(amtsMap){
-  const CAP_TOTAL=200;
-  const entries=Object.entries(amtsMap).filter(([,v])=>v>0);
-  if(!entries.length)return{slices:[],capped:false};
-  let plan=entries.map(([cat,amt])=>{
-    const size=Math.max(100000,Math.min(500000,amt/20));
-    return{cat,amt,n:Math.max(1,Math.round(amt/size))};
-  });
-  let total=plan.reduce((s,p)=>s+p.n,0);
-  let capped=false;
-  if(total>CAP_TOTAL){
-    capped=true;
-    const scale=CAP_TOTAL/total;
-    plan=plan.map(p=>({...p,n:Math.max(1,Math.round(p.n*scale))}));
-    total=plan.reduce((s,p)=>s+p.n,0);
-    // Làm tròn có thể vẫn nhích quá CAP_TOTAL — cắt bớt 1 lát của lĩnh vực đang có nhiều lát nhất.
-    let guard=0;
-    while(total>CAP_TOTAL&&guard++<64){
-      const maxP=plan.reduce((a,b)=>b.n>a.n?b:a);
-      if(maxP.n<=1)break;
-      maxP.n--;total--;
-    }
-  }
-  const slices=[];
-  plan.forEach(p=>{
-    const base=Math.floor(p.amt/p.n);
-    let used=0;
-    for(let k=0;k<p.n;k++){
-      // Lát cuối gánh phần dư (làm tròn) để tổng các lát luôn khớp tuyệt đối với số tiền nhập.
-      const a=(k===p.n-1)?(p.amt-used):base;
-      used+=a;
-      if(a>0)slices.push({cat:p.cat,amount:a});
-    }
-  });
-  return{slices,capped};
-}
-
-// ── 3. Greedy: mỗi lát gán cho thẻ có CB BIÊN cao nhất tại thời điểm đó ──
-// CB biên = calcTotalCb(card, GD_thực + GD_giả_đã_gán + lát_mới) − calcTotalCb(card, GD_thực + GD_giả_đã_gán).
-// Cách này tự động tôn trọng cap riêng/max chung/tier/min-spend/khoá lĩnh vực (firstCatOnly) vì
-// calcTotalCb đã bao hàm tất cả — không cần mô phỏng lại công thức tiền.
-function plGreedyAllocate(cards,slices){
-  const real={};cards.forEach(c=>{real[c.id]=getCycleTxns(c)});
-  const fake={};cards.forEach(c=>{fake[c.id]=[]});
-  let seq=0;
-  // Ưu tiên lát lớn trước: quyết định min-spend/tier ổn định hơn khi vùng chọn còn nhiều dư địa.
-  const ordered=[...slices].sort((a,b)=>b.amount-a.amount);
-  ordered.forEach(sl=>{
-    const eligible=cards.filter(c=>c.cashbackCategories.some(x=>x.category===sl.cat));
-    if(!eligible.length)return;
-    let best=null,bestMarg=-Infinity;
-    eligible.forEach(c=>{
-      const ctBefore=[...real[c.id],...fake[c.id]];
-      const txn={id:"pl-"+(seq++),cardId:c.id,category:sl.cat,amount:sl.amount,date:toLocalDateStr(new Date())};
-      const before=calcTotalCb(c,ctBefore);
-      const after=calcTotalCb(c,[...ctBefore,txn]);
-      const marg=after-before;
-      if(marg>bestMarg){bestMarg=marg;best={c,txn}}
-    });
-    if(best)fake[best.c.id].push(best.txn);
-  });
-  return{real,fake};
-}
-
-// ── 4. Sau khi hết lát: "mở khoá" min-spend / tier bằng cách dồn lát từ thẻ khác sang ──
-// Đây là bước quan trọng nhất — greedy từng lát riêng lẻ dễ bỏ sót LPB (min 8tr, thường không
-// thắng CB biên ở các lát nhỏ đầu tiên) và 3 thẻ tier 10tr (chỉ đáng nếu gom đủ CẢ NGƯỠNG).
-// Với mỗi thẻ có minSpend/tierThreshold chưa đạt: tìm lát đang gán cho thẻ KHÁC nhưng cùng
-// lĩnh vực thẻ này cũng theo dõi, gom đủ phần thiếu, rồi so TỔNG CB toàn kế hoạch trước/sau khi
-// chuyển — chỉ áp dụng nếu tổng CB tăng (tự động bù được cả phần CB thẻ nguồn bị mất).
-function plPostOptimize(cards,real,fake){
-  cards.forEach(target=>{
-    const thresholds=[];
-    if(target.minSpend>0)thresholds.push(target.minSpend);
-    if(target.tierThreshold)thresholds.push(target.tierThreshold);
-    if(!thresholds.length)return;
-    const targetCats=target.cashbackCategories.map(x=>x.category);
-    thresholds.forEach(need=>{
-      const spendNow=cycleSpendTotal(target,[...real[target.id],...fake[target.id]]);
-      if(spendNow>=need)return;   // đã đạt ngưỡng này rồi, không cần làm gì
-      const gap=need-spendNow;
-      // Ứng viên nguồn: lát giả đang nằm ở THẺ KHÁC, cùng lĩnh vực target cũng theo dõi.
-      let candidates=[];
-      cards.forEach(src=>{
-        if(src.id===target.id)return;
-        fake[src.id].forEach(tx=>{if(targetCats.includes(tx.category))candidates.push({src,tx})});
-      });
-      if(!candidates.length)return;
-      // Tổn thất khi rút 1 lát khỏi nguồn = CB nguồn giảm bao nhiêu — rút lát tổn thất THẤP nhất trước.
-      candidates.forEach(cd=>{
-        const full=[...real[cd.src.id],...fake[cd.src.id]];
-        const without=full.filter(t=>t!==cd.tx);
-        cd.loss=calcTotalCb(cd.src,full)-calcTotalCb(cd.src,without);
-      });
-      candidates.sort((a,b)=>a.loss-b.loss);
-      let moved=0;const chosen=[];
-      for(const cd of candidates){if(moved>=gap)break;chosen.push(cd);moved+=cd.tx.amount}
-      if(moved<=0)return;
-      // So TỔNG CB toàn kế hoạch trước/sau khi thử chuyển — chỉ áp dụng nếu thực sự lợi.
-      // QUAN TRỌNG: các lát được chọn có thể thuộc NHIỀU lĩnh vực khác nhau (miễn là target cũng
-      // theo dõi lĩnh vực đó) — phải chuyển TỪNG lát sang target và GIỮ NGUYÊN lĩnh vực gốc của nó,
-      // không gộp thành 1 giao dịch duy nhất (gộp sẽ gán nhầm cả cục tiền vào 1 lĩnh vực và làm
-      // con số "chi ở lĩnh vực X" phình to hơn số tiền người dùng thực sự nhập cho lĩnh vực đó).
-      const beforeTotal=cards.reduce((s,c)=>s+calcTotalCb(c,[...real[c.id],...fake[c.id]]),0);
-      const trialFake={};cards.forEach(c=>{trialFake[c.id]=[...fake[c.id]]});
-      chosen.forEach(cd=>{
-        trialFake[cd.src.id]=trialFake[cd.src.id].filter(t=>t!==cd.tx);
-        trialFake[target.id]=[...trialFake[target.id],{...cd.tx,id:"pl-mv-"+cd.tx.id,cardId:target.id}];
-      });
-      const afterTotal=cards.reduce((s,c)=>s+calcTotalCb(c,[...real[c.id],...trialFake[c.id]]),0);
-      if(afterTotal>beforeTotal){
-        cards.forEach(c=>{fake[c.id]=trialFake[c.id]});   // lợi → áp dụng
-      }
-    });
-  });
-}
-
-// Nếu dồn HẾT các lĩnh vực đã nhập vào MỘT thẻ tốt nhất — để so sánh giá trị của việc chia thẻ.
-function plSingleCardBest(cards,amtsMap){
-  let best=0,bestCard=null;
-  const entries=Object.entries(amtsMap);
-  cards.forEach(c=>{
-    const real=getCycleTxns(c);
-    const fakeTx=entries.map(([cat,amt],i)=>({id:"pl-single-"+i,cardId:c.id,category:cat,amount:amt,date:toLocalDateStr(new Date())}));
-    const cb=calcTotalCb(c,[...real,...fakeTx])-calcTotalCb(c,real);
-    if(cb>best){best=cb;bestCard=c}
-  });
-  return{cb:best,card:bestCard};
-}
-
-// ── Tổng hợp: chạy đủ 4 bước + đo thời gian (performance.now()) ──
-function plCompute(usableCards,amtsMap){
-  const t0=(typeof performance!=="undefined"?performance.now():Date.now());
-  const{slices,capped}=plBuildSlices(amtsMap);
-  const{real,fake}=plGreedyAllocate(usableCards,slices);
-  plPostOptimize(usableCards,real,fake);
-  const perCard=usableCards.map(c=>{
-    const assigned=fake[c.id];
-    if(!assigned.length)return null;
-    const byCat={};assigned.forEach(tx=>{byCat[tx.category]=(byCat[tx.category]||0)+tx.amount});
-    const ctAll=[...real[c.id],...assigned];
-    const baseline=calcTotalCb(c,real[c.id]);
-    const cb=calcTotalCb(c,ctAll)-baseline;
-    const spendTotal=cycleSpendTotal(c,ctAll);
-    const minGap=c.minSpend>0&&spendTotal<c.minSpend?c.minSpend-spendTotal:0;
-    const tierGap=c.tierThreshold&&spendTotal<c.tierThreshold?c.tierThreshold-spendTotal:0;
-    return{card:c,byCat,cb,minGap,tierGap};
-  }).filter(Boolean).sort((a,b)=>b.cb-a.cb);
-  const totalCb=perCard.reduce((s,p)=>s+p.cb,0);
-  const single=plSingleCardBest(usableCards,amtsMap);
-  const elapsed=(typeof performance!=="undefined"?performance.now():Date.now())-t0;
-  return{perCard,totalCb,single,capped,totalSlices:slices.length,elapsed};
-}
-
-function plCompareLine(res){
-  if(!res.single||!res.single.card)return null;
-  if(res.totalCb>res.single.cb+1){
-    return h("div",{className:"hero-pot"},
-      `nếu dồn hết vào 1 thẻ tốt nhất (${res.single.card.name}) chỉ được ${money(res.single.cb)} — `,
-      h("span",{style:{color:"var(--green)",fontWeight:700}},`chia thẻ lợi hơn +${money(res.totalCb-res.single.cb)}`));
-  }
-  return h("div",{className:"hero-pot"},`tương đương dồn hết vào 1 thẻ (${res.single.card.name})`);
-}
-
-function plCardBlock(p){
-  const w=h("div",{className:"panel pl-cardblk"});
-  w.appendChild(h("div",{className:"pl-cardhead"},
-    h("span",{className:"net-sm",style:{background:p.card.color}},NET_ICONS[p.card.network]),
-    h("span",{className:"pl-cardname"},`${p.card.name} ${p.card.cardNum||"****"+p.card.last4}`),
-    h("span",{className:"pl-cardcb"},"+"+fmt(p.cb)+NBSP+"₫")));
-  const badges=[];
-  if(p.minGap>0)badges.push(h("span",{className:"badge badge-warn"},`cần chi thêm ${fmtK(p.minGap)} để đạt tối thiểu`));
-  if(p.tierGap>0)badges.push(h("span",{className:"badge badge-warn"},`cần thêm ${fmtK(p.tierGap)} để lên bậc cao`));
-  if(badges.length)w.appendChild(h("div",{className:"pl-badges"},...badges));
-  Object.entries(p.byCat).forEach(([cat,amt])=>{
-    w.appendChild(h("button",{className:"row-btn",onClick:()=>{if(typeof buzz==="function")buzz();
-        setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:p.card.id,addCategory:cat,addAmount:String(amt),addShop:"",addFromCard:null})}},
-      h("span",{className:"pl-catgo-lbl"},(CAT_ICONS[cat]||"📦")+" "+cat),
-      h("span",{className:"pl-catgo-amt"},money(amt)),
-      advValueLine(p.card,cat,amt)));
-  });
-  return w;
-}
-
-function plResultNode(res){
-  const w=h("div",null);
-  w.appendChild(h("div",{className:"hero"},
-    h("div",{className:"hero-lbl"},"Tổng cashback dự kiến"),
-    h("div",{className:"hero-num"},"+"+fmt(res.totalCb)+NBSP+"₫"),
-    plCompareLine(res)));
-  if(res.capped)w.appendChild(h("p",{className:"adv-cut"},
-    `⚠ Đã gộp lát chi tiêu để giới hạn ở ${res.totalSlices} phần tính toán (tránh treo máy) — kết quả có thể chưa tối ưu tuyệt đối.`));
-  if(!res.perCard.length){
-    w.appendChild(h("p",{className:"empty"},"// chưa thẻ nào theo dõi khớp lĩnh vực đã nhập"));
-    return w;
-  }
-  w.appendChild(h("div",{className:"lbl",style:{marginTop:"18px"}},"Chia theo thẻ"));
-  res.perCard.forEach(p=>w.appendChild(plCardBlock(p)));
-  return w;
-}
 /*@ENDFRAG:planner*/
 
 /*@FRAG:recon*/
@@ -7525,7 +7216,16 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
   const REF_KEYS={cards:"ct7-ref-cards",shops:"ct7-ref-shops",rates:"ct7-ref-rates",last:"ct7-ref-last"};
   function refLog(){try{console.log.apply(console,["[ctRef]"].concat([].slice.call(arguments)))}catch{}}
   function refRead(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null}}
-  function refWrite(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+  function refWrite(k,v){if(k===REF_KEYS.shops)_shopIdx=null;try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+  // Bảng tra shop theo tên/alias (chuẩn hoá bỏ dấu, hoa-thường, khoảng trắng thừa). Thứ tự = thứ tự kho → shop đứng trước thắng (giống .find cũ).
+  let _shopIdx=null;
+  function _refNv(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/\s+/g," ").trim()}
+  function _refShopIdx(){
+    if(_shopIdx)return _shopIdx;
+    const m=new Map();
+    (refRead(REF_KEYS.shops)||[]).forEach(x=>{[x.name,...(x.aliases||[])].forEach(a=>{const k=_refNv(a);if(k&&!m.has(k))m.set(k,x)})});
+    return _shopIdx=m;
+  }
 
   // Convert a cloud ref_cards row into the ALL_CARDS shape used by the app.
   function cloudRowToAllCard(r){
@@ -7686,10 +7386,9 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
     ratesFor:(cardId)=>{const r=refRead(REF_KEYS.rates)||[];return r.filter(x=>x.card_id===cardId)},
     cardsForMcc:(mcc)=>{const r=refRead(REF_KEYS.rates)||[];return r.filter(x=>x.mcc===mcc).sort((a,b)=>(b.rate_pct||0)-(a.rate_pct||0))},
     // Khớp tên/alias KHÔNG phân biệt dấu, hoa-thường, khoảng trắng thừa (gõ "a chau" vẫn ra MCC của "Nhà thuốc Á Châu"/"Á Châu")
-    shopByName:(name)=>{const s=refRead(REF_KEYS.shops)||[];
-      const nv=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/\s+/g," ").trim();
-      const n=nv(name);if(!n)return undefined;
-      return s.find(x=>nv(x.name)===n||(x.aliases||[]).some(a=>nv(a)===n))},
+    // Dùng bảng tra dựng sẵn (Map tên/alias đã chuẩn hoá → shop): trước đây MỖI lần gọi đều parse lại cả
+    // kho shop từ localStorage + chuẩn hoá mọi tên → tính CB (gọi txMcc cho từng GD) chậm vài giây.
+    shopByName:(name)=>{const n=_refNv(name);if(!n)return undefined;return _refShopIdx().get(n)},
     hasSession:()=>!!session,
     addShop:refAddShop,
     lastSync:()=>localStorage.getItem(REF_KEYS.last),
