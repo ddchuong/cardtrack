@@ -4654,7 +4654,7 @@ function cbMonthlyChart(cards){
         onClick:()=>{_cbChartN=n;_cbChartSel=null;render()}},n+" tháng")))),
     h("div",{className:"hint",style:{margin:"2px 0 4px"}},_cbChartN+" tháng: tổng cashback ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫")),
     svg,
-    h("div",{className:"hint",style:{fontSize:"11px"}},"Mỗi cột = cashback của các kỳ sao kê CHỐT trong tháng đó (tính từ giao dịch đã nhập) — khác với số \"các kỳ đang chạy\" ở Tổng quan. Cột mờ = tháng hiện tại (chưa hết). Nét đứt = trung bình. Bấm vào cột để xem từng thẻ."));
+    h("div",{className:"hint",style:{fontSize:"11px"}},"Cột = CB các kỳ chốt trong tháng · Cột mờ = tháng này · Bấm cột xem từng thẻ"));
   const m=data.find(x=>x.key===_cbChartSel);
   if(m){
     const d=h("div",{style:{marginTop:"8px",borderTop:"1px solid var(--border)",paddingTop:"6px"}},

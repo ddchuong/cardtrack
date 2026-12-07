@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612071531';</script>
+<script>window.CT_BUILD='v202612071534';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -4654,7 +4654,7 @@ function cbMonthlyChart(cards){
         onClick:()=>{_cbChartN=n;_cbChartSel=null;render()}},n+" tháng")))),
     h("div",{className:"hint",style:{margin:"2px 0 4px"}},_cbChartN+" tháng: tổng cashback ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫")),
     svg,
-    h("div",{className:"hint",style:{fontSize:"11px"}},"Mỗi cột = cashback của các kỳ sao kê CHỐT trong tháng đó (tính từ giao dịch đã nhập) — khác với số \"các kỳ đang chạy\" ở Tổng quan. Cột mờ = tháng hiện tại (chưa hết). Nét đứt = trung bình. Bấm vào cột để xem từng thẻ."));
+    h("div",{className:"hint",style:{fontSize:"11px"}},"Cột = CB các kỳ chốt trong tháng · Cột mờ = tháng này · Bấm cột xem từng thẻ"));
   const m=data.find(x=>x.key===_cbChartSel);
   if(m){
     const d=h("div",{style:{marginTop:"8px",borderTop:"1px solid var(--border)",paddingTop:"6px"}},
