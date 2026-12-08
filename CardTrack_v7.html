@@ -1096,16 +1096,24 @@ let ALL_CARDS=[
   // ── SHB MC Cashback (firstCatOnly; 2 nhóm cap; tổng max 500K/kỳ) ──
   {id:"shb-7936",name:"SHB MC Cashback",network:"MC",last4:"7936",cardNum:"533398****7936",stmtDay:5,dueDay:20,color:"#E4002B",
     cashbackCategories:[
-      {"category": "Siêu thị", "rate": 0.05, "maxCashback": 300000, "maxSpend": 6000000, "hiRate": 0.1, "hiMaxCashback": 600000, "hiMaxSpend": 6000000},
-      {"category": "Giáo dục", "rate": 0.05, "maxCashback": 500000, "maxSpend": 10000000, "hiRate": 0.1, "hiMaxCashback": 1000000, "hiMaxSpend": 10000000},
-      {"category": "Bảo hiểm", "rate": 0.05, "maxCashback": 300000, "maxSpend": 6000000, "hiRate": 0.1, "hiMaxCashback": 600000, "hiMaxSpend": 6000000},
-      {"category": "Y tế", "rate": 0.05, "maxCashback": 500000, "maxSpend": 10000000, "hiRate": 0.1, "hiMaxCashback": 1000000, "hiMaxSpend": 10000000},
-      {"category": "Thời trang", "rate": 0.05, "maxCashback": 300000, "maxSpend": 6000000, "hiRate": 0.1, "hiMaxCashback": 600000, "hiMaxSpend": 6000000}
+      {"category":"Siêu thị","rate":0.05,"maxCashback":300000,"maxSpend":6000000,"hiRate":0.1,"hiMaxCashback":600000,"hiMaxSpend":6000000},
+      {"category":"Giáo dục","rate":0.05,"maxCashback":500000,"maxSpend":10000000,"hiRate":0.1,"hiMaxCashback":1000000,"hiMaxSpend":10000000},
+      {"category":"Bảo hiểm","rate":0.05,"maxCashback":300000,"maxSpend":6000000,"hiRate":0.1,"hiMaxCashback":600000,"hiMaxSpend":6000000},
+      {"category":"Y tế","rate":0.05,"maxCashback":500000,"maxSpend":10000000,"hiRate":0.1,"hiMaxCashback":1000000,"hiMaxSpend":10000000},
+      {"category":"Thời trang","rate":0.05,"maxCashback":300000,"maxSpend":6000000,"hiRate":0.1,"hiMaxCashback":600000,"hiMaxSpend":6000000}
     ],
-    minSpend:0,firstCatOnly:true,tierThreshold:50000000,sharedMaxCashback:500000,hiSharedMaxCashback:1000000,
-    excludeMcc:["4812", "4814", "4816", "4829", "4899", "4900", "5172", "5271", "5541", "5542", "5816", "5818", "5983", "6010", "6011", "6050", "6051", "6211", "6513", "6530", "6538", "7311", "7800", "7801", "7802", "7995", "9754"],
-    note:"Thể lệ từ kỳ sao kê 05/11/2026: chọn 1 trong 5 nhóm (Siêu thị/Giáo dục/Bảo hiểm/Y tế/Thời trang) trên SHB SAHA, đổi có hiệu lực nếu trước ngày sao kê 2 ngày (ngày 03). Tổng chi hợp lệ kỳ <50tr: nhóm chọn 5%, tối đa 500K/kỳ (Siêu thị/BH/TT tối đa 300K); ≥50tr: 10%, tối đa 1tr/kỳ (Siêu thị/BH/TT tối đa 600K). Nhóm khác 0,3% (app không tính). Điểm 1đ=1đ, tối thiểu 100K/kỳ mới cộng vào Quỹ (chưa đủ thì cộng dồn kỳ sau), hiệu lực 12 tháng. Không tính: QR, thanh toán hóa đơn/nạp ĐT, trả góp, xăng dầu, viễn thông, điện nước… App: chọn nhóm của kỳ ở mục chọn lĩnh vực trên trang thẻ (mặc định theo GD đầu tiên).",
-    annualFee:800000,afNext:"2027-07",afWaive:"60tr/năm"},
+    minSpend:0,
+    firstCatOnly:true,
+    tierThreshold:50000000,
+    sharedMaxCashback:500000,
+    hiSharedMaxCashback:1000000,
+    excludeMcc:["4812","4814","4816","4829","4899","4900","5172","5271","5541","5542","5816","5818","5983","6010","6011","6050","6051","6211","6513","6530","6538","7311","7800","7801","7802","7995","9754"],
+    note:"Thể lệ từ 05/11/2026 (cần đăng ký SHB SAHA): chọn & đổi 1 trong 5 nhóm (Siêu thị/Giáo dục/Bảo hiểm/Y tế/Thời trang) trên SHB SAHA. Tổng chi kỳ <50tr: nhóm chọn 5%, tối đa 500K/kỳ (Siêu thị/BH/TT tối đa 300K); ≥50tr: 10%, tối đa 1tr/kỳ (Siêu thị/BH/TT tối đa 600K). Chi tiêu khác (kể cả nhóm không chọn) 0,3% — TÍNH CHUNG vào trần tối đa. Điểm 1đ=1đ, chỉ cộng vào Quỹ khi đạt ≥100K điểm/kỳ, hạn 12 tháng; hoàn/huỷ có thể làm Quỹ âm. Không tính: QR, hoá đơn/nạp ĐT, trả góp, xăng dầu, viễn thông, điện nước… App: chọn nhóm của kỳ ở trang thẻ (mặc định theo GD đầu tiên).",
+    annualFee:799000,
+    afNext:"2027-07",
+    afWaive:"Hoàn phí năm sau khi đạt doanh số theo quy định SHB từng thời kỳ (app dùng mốc 60tr/năm — chưa xác nhận)",
+    baseRate:0.003,
+    baseInShared:true},
 
 
   // ── BIDV JCB Well-Being (T) — số 3761 ──
@@ -1134,10 +1142,10 @@ let ALL_CARDS=[
     ],
     minSpend:0,
     calendarMonth:true,
-    sharedMaxCashback:300000,
-    hiSharedMaxCashback:600000,
+    sharedMaxCashback:200000,
+    hiSharedMaxCashback:500000,
     tierThreshold:10000000,
-    note:"BIDV Loyalty GĐ2 (01/07–31/12/2026), chỉ GD online, tháng dương lịch. Mốc 10tr tính TỔNG chi của thẻ. <10tr: Shopee/TiktokShop 4% (tối đa 150K), online khác 2%; ≥10tr: 6% (tối đa 300K), 3%. Tổng tối đa/tháng: KH thường 200K (<10tr) / 500K (≥10tr); KH Private/Elite 300K / 600K (app đang dùng mức Private/Elite). Chưa có thể lệ 2027.",
+    note:"BIDV Loyalty GĐ2 (01/07–31/12/2026), chỉ GD online, tháng dương lịch. Mốc 10tr tính TỔNG chi của thẻ. <10tr: Shopee/TiktokShop 4% (tối đa 150K), online khác 2%, tổng tối đa 200K/tháng; ≥10tr: 6% (tối đa 300K), 3%, tổng tối đa 500K/tháng (mức KH thường). Chưa có thể lệ 2027.",
     annualFee:1000000,
     afNext:"2027-08",
     afWaive:"30tr/năm"},
@@ -1154,26 +1162,34 @@ let ALL_CARDS=[
   // ── Agribank Lộc Việt (Napas nội địa) — KM 8% mọi GD, max 400K/tháng đến 31/03/2027 ──
   {id:"agri-2289",name:"Agribank Lộc Việt",network:"Napas",last4:"2289",cardNum:"970405******2289",stmtDay:0,dueDay:0,color:"#AE1C3F",
     cashbackCategories:[
-      {category:"Siêu thị",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Ẩm thực",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Du lịch",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Online",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Online Shopee/Tiktok",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Y tế",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Giáo dục",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Nhà sách",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Điện máy",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Thời trang",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Di chuyển",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Giải trí",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Vé Vietjet",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Mua sắm",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Beauty",rate:.08,maxCashback:400000,maxSpend:5000000},
-      {category:"Khác",rate:.08,maxCashback:400000,maxSpend:5000000}
+      {"category":"Siêu thị","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Ẩm thực","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Du lịch","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Online","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Online Shopee/Tiktok","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Y tế","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Giáo dục","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Nhà sách","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Điện máy","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Thời trang","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Di chuyển","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Giải trí","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Vé Vietjet","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Mua sắm","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Beauty","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
+      {"category":"Khác","rate":0.08,"maxCashback":400000,"maxSpend":5000000}
     ],
-    minSpend:0,calendarMonth:true,flatAll:true,cbUntil:"2027-03-31",excludeMcc:["6300","5960","4829","6011","6211","6051","7995","7801","5944","5933"],sharedMaxCashback:400000,sharedCats:["Siêu thị", "Ẩm thực", "Du lịch", "Online", "Online Shopee/Tiktok", "Y tế", "Giáo dục", "Nhà sách", "Điện máy", "Thời trang", "Di chuyển", "Giải trí", "Vé Vietjet", "Mua sắm", "Beauty", "Khác"],
-    note:"Khuyến mại 05/11/2026–31/03/2027 (thẻ phát hành trong CT): hoàn 8% mọi GD thanh toán hàng hóa/dịch vụ, tối đa 400K/tháng (tháng dương lịch), hoàn tối thiểu 5K. Loại trừ MCC 6300 bảo hiểm, 5960, 4829, 6011, 6211, 6051, 7995, 7801, 5944 trang sức, 5933 cầm đồ. Mỗi KH chỉ xét 1 thẻ Lộc Việt; ngân sách 900tr/kỳ (hết là dừng). Sau 31/03/2027 hết CB. Thẻ nội địa Napas.",
-    annualFee:150000,afNext:"2027-11",afWaive:"Năm đầu miễn phí; từ năm 2 thu 150K (chưa có CT miễn phí theo doanh số)"},
+    minSpend:0,
+    calendarMonth:true,
+    flatAll:true,
+    cbUntil:"2027-03-31",
+    excludeMcc:["6300","5960","4829","6011","6211","6051","7995","7801","5944","5933"],
+    sharedMaxCashback:400000,
+    sharedCats:["Siêu thị","Ẩm thực","Du lịch","Online","Online Shopee/Tiktok","Y tế","Giáo dục","Nhà sách","Điện máy","Thời trang","Di chuyển","Giải trí","Vé Vietjet","Mua sắm","Beauty","Khác"],
+    note:"Khuyến mại 05/11/2026–31/03/2027 — thẻ anh phát hành sau 15/11/2026 (trong thời gian CT) nên hưởng 8% MỌI GD thanh toán hàng hóa/dịch vụ, tối đa 400K/tháng dương lịch, hoàn tối thiểu 5K. Loại trừ MCC 6300 bảo hiểm, 5960, 4829, 6011, 6211, 6051, 7995, 7801, 5944 trang sức, 5933 cầm đồ. Mỗi KH chỉ xét 1 thẻ Lộc Việt (thẻ hoàn cao nhất); ngân sách 900tr/kỳ tháng (hết là dừng). Sau 31/03/2027 hết CB. Thẻ nội địa Napas.",
+    annualFee:150000,
+    afNext:"2027-11",
+    afWaive:"Năm đầu miễn phí; từ năm 2 thu 150K (chưa có CT miễn phí theo doanh số)"},
 
   // ── VietinBank Visa Platinum Cashback (BIN 457271993) — số cuối cập nhật sau ──
   {id:"vtb-cashback",name:"VietinBank Visa Cashback",network:"Visa",last4:"3393",cardNum:"457271****3393",stmtDay:20,dueDay:5,color:"#0A5DA8",
@@ -1665,16 +1681,20 @@ function calcSharedCb(card,ct,raw){
   const f=raw?calcCatCbRaw:calcCatCb;
   let total=0;
   card.cashbackCategories.filter(c=>cats.includes(c.category)).forEach(c=>{total+=f(card,ct,c.category)});
+  if(card.baseInShared)total+=baseCb(card,ct);
   return{total:Math.min(total,smax),max:smax,isFull:total>=smax,cats,raw:!!raw};
 }
 // Rate nền (VIB MAX): GD ngoài các nhóm cashbackCategories vẫn hưởng card.baseRate (vd 0.1%).
 // CHỈ áp cho thẻ có card.baseRate; thẻ khác trả 0 → hành vi cũ giữ nguyên tuyệt đối.
 // Cộng NGOÀI max chung (base rate nhỏ, không thuộc trần điểm thưởng theo hạng). Refund (amount âm)
 // giảm chi tiêu nền nhưng kẹp ≥0 để không sinh CB nền âm.
-function baseCb(card,list){
+// card.baseInShared: CB nền tính CHUNG vào max chung (vd SHB: "hạn mức tối đa bao gồm điểm từ cả nhóm ưu đãi và chi tiêu khác").
+// Thẻ chọn nhóm (firstCatOnly/pickOptions): GD ở nhóm KHÔNG được chọn kỳ này cũng chỉ hưởng rate nền.
+function baseCb(card,list,full){
   if(!card.baseRate)return 0;
-  const inCat=new Set(card.cashbackCategories.map(c=>c.category));
-  const sp=Math.max(eligibleTxns(card,list).filter(t=>!inCat.has(t.category)).reduce((a,t)=>a+t.amount,0),0);
+  const ctx=full||list;
+  const inCat=new Set(card.cashbackCategories.map(c=>c.category).filter(c=>!(card.firstCatOnly||card.pickOptions)||isCatActive(card,ctx,c)));
+  const sp=Math.max(eligibleTxns(card,list).filter(t=>!inCat.has(t.category)&&t.category!=="Risk_MB").reduce((a,t)=>a+t.amount,0),0);
   return sp*card.baseRate;
 }
 // Tổng CB của thẻ = min(Σ lĩnh vực dùng max chung, max chung) + Σ lĩnh vực có max RIÊNG + rate nền.
@@ -1694,7 +1714,7 @@ function calcTotalCbRaw(card,ct){
   card.cashbackCategories.forEach(cb=>{
     if(!inShared.includes(cb.category))t+=calcCatCbRaw(card,ct,cb.category);
   });
-  return t+baseCb(card,ct);
+  return t+((shared&&card.baseInShared)?0:baseCb(card,ct));
 }
 function calcTotalCb(card,ct){
   return minSpendMet(card,ct)?calcTotalCbRaw(card,ct):0;
@@ -1734,10 +1754,11 @@ function calcTotalCbSeq(card,list,full){
   let t=0;
   if(cats.length){
     let sh=0;cats.forEach(c=>{sh+=catCb(c)});
+    if(card.baseInShared)sh+=baseCb(card,list,full);
     t+=Math.min(sh,effSharedMax(card,full));
   }
   card.cashbackCategories.forEach(cb=>{if(!cats.includes(cb.category))t+=catCb(cb.category)});
-  t+=baseCb(card,list);   // rate nền cho GD ngoài nhóm (chỉ thẻ có card.baseRate)
+  if(!(cats.length&&card.baseInShared))t+=baseCb(card,list,full);   // rate nền cho GD ngoài nhóm (chỉ thẻ có card.baseRate)
   return t;
 }
 
@@ -8066,6 +8087,20 @@ try{ seedAgriLocViet(); }catch(e){ console.error('seedAgriLocViet',e); }
 try{ seedCimbQ4(); }catch(e){ console.error('seedCimbQ4',e); }
 try{ seedVtbCashback(); }catch(e){ console.error('seedVtbCashback',e); }
 try{ seedVtbFestival(); }catch(e){ console.error('seedVtbFestival',e); }
+// Nhắc kiểm tra thể lệ 2027 (TCB / BIDV / CIMB / VietinBank hết hạn 31/12/2026) — id cố định → đồng bộ 2 máy không nhân đôi
+try{(function seedRecheck2027(){
+  if(localStorage.getItem("ct7-seed-recheck-2027"))return;
+  const L=[
+    {id:"ev-recheck-2027-tcb",cardId:"tcb-7929",title:"Kiểm tra thể lệ 2027 — Techcombank",sub:"Everyday / Spark (LƯƠNG+) / Visa Eco: thể lệ U-Point hết hạn 31/12/2026"},
+    {id:"ev-recheck-2027-bidv",cardId:"bidv-3761",title:"Kiểm tra thể lệ 2027 — BIDV",sub:"Well-Being & Cashback Online: BIDV Loyalty GĐ2 hết hạn 31/12/2026"},
+    {id:"ev-recheck-2027-cimb",cardId:"cimb-6112",title:"Kiểm tra thể lệ Q1/2027 — CIMB",sub:"Revi & Revi Preferred: KM Q4/2026 hết 31/12 — chọn lại nhóm trên OCTO"},
+    {id:"ev-recheck-2027-vtb",cardId:"vtb-cashback",title:"Kiểm tra thể lệ 2027 — VietinBank",sub:"Visa Cashback: chương trình hoàn tiền hết hạn 31/12/2026"}
+  ];
+  const have=new Set((state.events||[]).map(e=>e.id));
+  const add=L.filter(e=>!have.has(e.id)).map(e=>({...e,date:"2027-01-02",isAuto:false}));
+  if(add.length){state.events=[...(state.events||[]),...add];persist()}
+  localStorage.setItem("ct7-seed-recheck-2027","1");
+})()}catch(e){console.error('seedRecheck2027',e)}
 render();
 try{ ctSync.init(); }catch(e){ console.error('ctSync',e); }
 window.addEventListener("ct7-sync-change",()=>{
