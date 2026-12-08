@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612071611';</script>
+<script>window.CT_BUILD='v202612080834';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -749,73 +749,150 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 let ALL_CARDS=[
   // ── SHINHAN ──
   {id:"shinhan-6864",name:"Shinhan 365",network:"MC",last4:"6864",cardNum:"539463****6864",stmtDay:20,dueDay:4,color:"#004996",
-    cashbackCategories:[{category:"Siêu thị",rate:.12,maxCashback:400000,maxSpend:3333333}],
-    minSpend:3000000,note:"CB chỉ cho giao dịch quẹt POS tại Siêu thị; Chi tiêu tối thiểu 3tr/tháng",
-    annualFee:1100000,afNext:"2027-03",afWaive:"110tr/năm"},
+    cashbackCategories:[
+      {"category":"Siêu thị","rate":0.12,"maxCashback":400000,"maxSpend":3333333,"onlyMcc":["5411"],"label":"Siêu thị (MCC 5411, quẹt POS)"}
+    ],
+    minSpend:3000000,
+    note:"Thể lệ 365 Cashback: Siêu thị MCC 5411 hoàn 12% (vì có thẻ ghi nợ Shinhan Be-SAFE đã kích hoạt; không có chỉ 10%), tối đa 400K/kỳ sao kê, CHỈ quẹt POS (không tính online). Chi tiêu tối thiểu 3tr/kỳ (dưới 3tr chỉ 0,4%). Chi tiêu POS nước ngoài bằng ngoại tệ 3% tối đa 200K/kỳ, không cộng dồn với Siêu thị (app không tính). Mọi chi tiêu khác 0,4% không giới hạn (app không tính). Không tính: rút/ứng tiền, trả góp 0%, thanh toán hoá đơn qua thẻ, phí/lãi. CB trừ vào dư nợ ngay kỳ sao kê.",
+    annualFee:1100000,
+    afNext:"2027-03",
+    afWaive:"110tr/năm"},
 
   // ── SHINHAN MyLife (4 lĩnh vực 10%, tổng max 1.2tr, minSpend 3tr) ──
   {id:"shinhan-2647",name:"Shinhan MyLife",network:"Visa",last4:"2647",cardNum:"420673****2647",stmtDay:20,dueDay:4,color:"#1268B3",
     cashbackCategories:[
-      {category:"Ẩm thực",rate:.10,maxCashback:300000,maxSpend:3000000},
-      {category:"Siêu thị",rate:.10,maxCashback:300000,maxSpend:3000000},
-      {category:"Di chuyển",rate:.10,maxCashback:300000,maxSpend:3000000},
-      {category:"Giải trí",rate:.10,maxCashback:300000,maxSpend:3000000}
+      {"category":"Ẩm thực","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Ăn uống","onlyMcc":["5812","5813","5814"]},
+      {"category":"Siêu thị","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Siêu thị / CH tiện lợi","onlyMcc":["5411","5412","5451","5499"]},
+      {"category":"Di chuyển","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Taxi / xe công nghệ (4121)","onlyMcc":["4121"]},
+      {"category":"Giải trí","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"onlyMcc":["5815","5817","5818","4899","7832"]}
     ],
-    minSpend:3000000,sharedMaxCashback:1200000,sharedCats:["Ẩm thực","Siêu thị","Di chuyển","Giải trí"],
-    note:"Mỗi lĩnh vực 10% max 300K; tổng max 1.2tr/tháng; GD lĩnh vực khác hoàn 0.4% (app không tính); chi tiêu tối thiểu 3tr/kỳ",
-    annualFee:1100000,afNext:"2027-06",afWaive:"110tr/năm"},
+    minSpend:3000000,
+    sharedMaxCashback:1200000,
+    sharedCats:["Ẩm thực","Siêu thị","Di chuyển","Giải trí"],
+    note:"Điểm thưởng 1 điểm = 1đ (cộng vào kỳ sao kê kế tiếp, đổi tối thiểu 15.000 điểm, hạn 3 năm). Ăn uống / Siêu thị-CH tiện lợi / Di chuyển (chỉ taxi-xe công nghệ 4121) / Giải trí: mỗi nhóm 10% tối đa 300K, tổng tối đa 1,2tr/kỳ. Chi tiêu tối thiểu 3tr/kỳ (dưới 3tr chỉ điểm cơ bản). Chi tiêu khác 0,4% không giới hạn (app không tính). Không tính: rút/ứng tiền, trả góp, thanh toán hoá đơn qua thẻ, phí/lãi.",
+    annualFee:1100000,
+    afNext:"2027-06",
+    afWaive:"110tr/năm"},
 
   // ── SHINHAN Supreme (điểm thưởng 1đ=1đ; nhảy bậc theo tổng chi kỳ 15tr; shared cap 300K→1tr) ──
   {id:"shinhan-8149",name:"Shinhan Supreme",network:"Visa",last4:"8149",cardNum:"403013****8149",stmtDay:20,dueDay:4,color:"#1E2A47",
     cashbackCategories:[
-      {category:"Online",rate:.12,maxCashback:300000,maxSpend:2500000,hiRate:.12,hiMaxCashback:1000000,hiMaxSpend:8333333},
-      {category:"Giáo dục",rate:.12,maxCashback:300000,maxSpend:2500000,hiRate:.12,hiMaxCashback:1000000,hiMaxSpend:8333333},
-      {category:"Y tế",rate:.06,maxCashback:300000,maxSpend:5000000,hiRate:.06,hiMaxCashback:1000000,hiMaxSpend:16666667},
-      {category:"Bảo hiểm",rate:.06,maxCashback:300000,maxSpend:5000000,hiRate:.06,hiMaxCashback:1000000,hiMaxSpend:16666667}
+      {"category":"Online","rate":0.12,"maxCashback":300000,"maxSpend":2500000,"hiRate":0.12,"hiMaxCashback":1000000,"hiMaxSpend":8333333,"label":"TMĐT (chỉ MCC 5262)","onlyMcc":["5262"]},
+      {"category":"Điện máy","rate":0.12,"maxCashback":300000,"maxSpend":2500000,"hiRate":0.12,"hiMaxCashback":1000000,"hiMaxSpend":8333333,"onlyMcc":["5732","5722"]},
+      {"category":"Giáo dục","rate":0.12,"maxCashback":300000,"maxSpend":2500000,"hiRate":0.12,"hiMaxCashback":1000000,"hiMaxSpend":8333333,"onlyMcc":["8211","8220","8241","8244","8249","8299"]},
+      {"category":"Nhà sách","rate":0.12,"maxCashback":300000,"maxSpend":2500000,"hiRate":0.12,"hiMaxCashback":1000000,"hiMaxSpend":8333333,"onlyMcc":["5942","5192"]},
+      {"category":"Y tế","rate":0.06,"maxCashback":300000,"maxSpend":5000000,"hiRate":0.06,"hiMaxCashback":1000000,"hiMaxSpend":16666667,"label":"Bệnh viện","onlyMcc":["8011","8062","8099","9399"]},
+      {"category":"Bảo hiểm","rate":0.06,"maxCashback":300000,"maxSpend":5000000,"hiRate":0.06,"hiMaxCashback":1000000,"hiMaxSpend":16666667,"onlyMcc":["5960","6300","6381","6399"]}
     ],
-    minSpend:3000000,sharedMaxCashback:300000,hiSharedMaxCashback:1000000,tierThreshold:15000000,
-    sharedCats:["Online","Giáo dục","Y tế","Bảo hiểm"],
-    note:"Điểm thưởng 1đ = 1đ. Nhảy bậc theo tổng chi kỳ sao kê: 3tr–<15tr shared cap 300K; ≥15tr shared cap 1tr. TMĐT/Điện máy/Giáo dục/Nhà sách 12%; Bệnh viện/Bảo hiểm 6% (Điện máy & Nhà sách chưa map trong app — dùng lĩnh vực Khác/Giáo dục thủ công). Base 0.3% và ưu đãi TTĐK 50% (Netflix/Spotify/ChatGPT max 50K/kỳ) app không tính. Nếu tổng chi <3tr, tất cả cat đặc biệt về 0.3%.",
-    annualFee:550000,afNext:"2027-08",afWaive:"55tr/năm"},
+    minSpend:3000000,
+    sharedMaxCashback:300000,
+    hiSharedMaxCashback:1000000,
+    tierThreshold:15000000,
+    sharedCats:["Online","Điện máy","Giáo dục","Nhà sách","Y tế","Bảo hiểm"],
+    note:"Điểm thưởng 1 điểm = 1đ (cộng kỳ sau, hạn 3 năm). Nhảy bậc theo tổng chi kỳ: 3tr–<15tr tổng tối đa 300K; ≥15tr tổng tối đa 1tr. TMĐT (chỉ MCC 5262) / Điện máy (5732, 5722) / Giáo dục / Nhà sách (5942, 5192) 12%; Bệnh viện (8011, 8062, 8099, 9399) / Bảo hiểm (5960, 6300, 6381, 6399) 6%. Dưới 3tr: mọi GD 0,3%. Đã chạm trần thì chi tiêu nhóm đặc biệt KHÔNG được thêm điểm (kể cả 0,3%). Netflix/Spotify/ChatGPT 50% tối đa 50K/kỳ; sinh nhật +100K điểm nếu chi ≥3tr trong tháng sinh (app không tính). GD chuyển trả góp không tính điểm.",
+    annualFee:550000,
+    afNext:"2027-08",
+    afWaive:"55tr/năm"},
 
   // ── ACB Privilege Visa Signature (điểm ACB Rewards 1đ=1đ; tháng lịch; x3 T10–T11/2026) ──
   {id:"acb-4847",name:"ACB Privilege Visa Signature",network:"Visa",last4:"4847",cardNum:"436599****4847",stmtDay:24,dueDay:15,color:"#184098",
     cashbackCategories:[
-      {category:"Ẩm thực",rate:.05,maxCashback:500000,maxSpend:10000000,promoRate:.15,promoMaxCashback:1000000,promoMaxSpend:6666667},
-      {category:"Du lịch",rate:.05,maxCashback:500000,maxSpend:10000000,promoRate:.15,promoMaxCashback:1000000,promoMaxSpend:6666667}
+      {"category":"Ẩm thực","rate":0.05,"maxCashback":500000,"maxSpend":10000000,"promoRate":0.15,"promoMaxCashback":1000000,"promoMaxSpend":6666667},
+      {"category":"Du lịch","rate":0.05,"maxCashback":500000,"maxSpend":10000000,"promoRate":0.15,"promoMaxCashback":1000000,"promoMaxSpend":6666667}
     ],
-    minSpend:0,calendarMonth:true,sharedMaxCashback:500000,sharedCats:["Ẩm thực","Du lịch"],
-    promoBoost:{from:"2026-10",to:"2026-11"},promoSharedMax:1000000,
-    note:"Điểm ACB Rewards 1đ = 1đ, chu kỳ tháng lịch. Nhà hàng/ăn uống (5812, 5814), đại lý du lịch (4722), vé máy bay, khách sạn: 5% (50đ/1.000đ), tối đa 500K điểm/tháng; T10–T11/2026 x3 = 15%, tối đa 1tr/tháng. Chi tiêu khác 1% (app không tính). Vé máy bay/khách sạn gộp vào lĩnh vực Du lịch.",
-    annualFee:1900000,afNext:"2027-09",afWaive:"Miễn phí — KH Ưu tiên (nếu không còn KHƯT: 1.9tr)"},
+    minSpend:0,
+    calendarMonth:true,
+    sharedMaxCashback:500000,
+    sharedCats:["Ẩm thực","Du lịch"],
+    promoBoost:{"from":"2026-10","to":"2026-11"},
+    promoSharedMax:1000000,
+    note:"Điểm ACB Rewards 1đ = 1đ, chu kỳ tháng lịch. Nhà hàng/ăn uống (5812, 5814), đại lý du lịch (4722), vé máy bay, khách sạn: 5% (50đ/1.000đ), tối đa 500K điểm/tháng; T10–T11/2026 x3 = 15%, tối đa 1tr/tháng. Chi tiêu khác 1% (app không tính). Vé máy bay/khách sạn gộp vào lĩnh vực Du lịch. Chương trình 5%/1% hiệu lực 01/04/2026–31/03/2027 (cần kiểm tra thể lệ mới từ 04/2027). Không tính điểm (kể cả 1%): xăng 5541/5542, điện nước 4900, viễn thông 4814, ví điện tử, chuyển/rút tiền…",
+    annualFee:1900000,
+    afNext:"2027-09",
+    afWaive:"Miễn phí — KH Ưu tiên (nếu không còn KHƯT: 1.9tr)",
+    cbUntil:"2027-03-31"},
 
   // ── MSB mDigi ──
   {id:"msb-0691",name:"MSB mDigi (C)",network:"MC",last4:"0691",cardNum:"532451****0691",stmtDay:20,dueDay:4,color:"#EB5B21",
-    cashbackCategories:[{category:"Ẩm thực",rate:.20,maxCashback:300000,maxSpend:1500000},{category:"Du lịch",rate:.20,maxCashback:300000,maxSpend:1500000}],
-    minSpend:0,sharedMaxCashback:300000,firstCatOnly:true,
-    note:"CB kỳ = lĩnh vực GD đầu tiên nhập vào; GD lĩnh vực khác không được CB",
-    annualFee:400000,afNext:"2026-09",afWaive:"60tr/năm"},
+    cashbackCategories:[
+      {"category":"Ẩm thực","rate":0.2,"maxCashback":300000,"maxSpend":1500000,"label":"Ăn uống","onlyMcc":["5812","5813","5814"]},
+      {"category":"Du lịch","rate":0.2,"maxCashback":300000,"maxSpend":1500000,"onlyMcc":["4722","7011"]},
+      {"category":"Giải trí","rate":0.2,"maxCashback":300000,"maxSpend":1500000,"label":"Sản phẩm số / giải trí số","onlyMcc":["5815","5816","5817","5818","4899","7829","7841"]}
+    ],
+    minSpend:0,
+    sharedMaxCashback:300000,
+    note:"Chọn 1 trong 3 nhóm (Ăn uống 5812/5813/5814 · Du lịch 4722/7011 · Sản phẩm số 5815–5818/4899/7829/7841) hoàn 20%, tối đa 300K/kỳ sao kê. Đổi nhóm 1 lần/kỳ, hiệu lực từ kỳ sau. Điểm đổi từ 300.000 điểm, hạn 12 tháng. Không tính: trả góp, rút tiền, GD hoàn/huỷ.",
+    annualFee:399000,
+    afNext:"2026-09",
+    afWaive:"60tr/năm",
+    sharedCats:["Ẩm thực","Du lịch","Giải trí"],
+    pickOptions:["Ẩm thực","Du lịch","Giải trí"],
+    pickCount:1,
+    pickDefault:["Ẩm thực"],
+    pickHint:"chọn 1 nhóm trên app MSB, đổi có hiệu lực từ kỳ sau"},
   {id:"msb-4232",name:"MSB mDigi (T)",network:"MC",last4:"4232",cardNum:"532451****4232",stmtDay:20,dueDay:4,color:"#EB5B21",
-    cashbackCategories:[{category:"Ẩm thực",rate:.20,maxCashback:300000,maxSpend:1500000},{category:"Du lịch",rate:.20,maxCashback:300000,maxSpend:1500000}],
-    minSpend:0,sharedMaxCashback:300000,firstCatOnly:true,
-    note:"CB kỳ = lĩnh vực GD đầu tiên nhập vào; GD lĩnh vực khác không được CB",
-    annualFee:400000,afNext:"2027-04",afWaive:"60tr/năm"},
+    cashbackCategories:[
+      {"category":"Ẩm thực","rate":0.2,"maxCashback":300000,"maxSpend":1500000,"label":"Ăn uống","onlyMcc":["5812","5813","5814"]},
+      {"category":"Du lịch","rate":0.2,"maxCashback":300000,"maxSpend":1500000,"onlyMcc":["4722","7011"]},
+      {"category":"Giải trí","rate":0.2,"maxCashback":300000,"maxSpend":1500000,"label":"Sản phẩm số / giải trí số","onlyMcc":["5815","5816","5817","5818","4899","7829","7841"]}
+    ],
+    minSpend:0,
+    sharedMaxCashback:300000,
+    note:"Chọn 1 trong 3 nhóm (Ăn uống 5812/5813/5814 · Du lịch 4722/7011 · Sản phẩm số 5815–5818/4899/7829/7841) hoàn 20%, tối đa 300K/kỳ sao kê. Đổi nhóm 1 lần/kỳ, hiệu lực từ kỳ sau. Điểm đổi từ 300.000 điểm, hạn 12 tháng. Không tính: trả góp, rút tiền, GD hoàn/huỷ.",
+    annualFee:399000,
+    afNext:"2027-04",
+    afWaive:"60tr/năm",
+    sharedCats:["Ẩm thực","Du lịch","Giải trí"],
+    pickOptions:["Ẩm thực","Du lịch","Giải trí"],
+    pickCount:1,
+    pickDefault:["Ẩm thực"],
+    pickHint:"chọn 1 nhóm trên app MSB, đổi có hiệu lực từ kỳ sau"},
 
   // ── MSB Visa Online (2 cards, stmtDay=25, dueDay=10) ──
   {id:"msb-1712",name:"MSB Visa Online (T)",network:"Visa",last4:"1712",cardNum:"402215****1712",stmtDay:25,dueDay:10,color:"#EB5B21",
-    cashbackCategories:[{category:"Online",rate:.10,maxCashback:300000,maxSpend:3000000}],
-    minSpend:3000000,note:"Online: Shopee, Lazada, Tiktok; Chi tiêu tối thiểu 3tr/tháng",
-    annualFee:400000,afNext:"2027-04",afWaive:"60tr/năm"},
+    cashbackCategories:[
+      {"category":"Online","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Shopee / Lazada / Tiktok Shop"},
+      {"category":"Giải trí","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Vé xem phim online (CGV, BHD, Galaxy, Lotte, Beta, Cinestar)"}
+    ],
+    minSpend:3000000,
+    note:"Hoàn 10% khi mua trên Shopee/Lazada/Tiktok Shop và vé xem phim online (CGV, BHD, Galaxy, Lotte, Beta, Cinestar) — xét theo TÊN đơn vị, không theo MCC. Chi tiêu tối thiểu 3tr/kỳ sao kê (gồm thẻ phụ); tối đa 300K/kỳ. Đổi điểm từ 300K. Không tính: trả góp, rút tiền, hoàn/huỷ.",
+    annualFee:399000,
+    afNext:"2027-04",
+    afWaive:"60tr/năm",
+    sharedMaxCashback:300000,
+    sharedCats:["Online","Giải trí"]},
 
   // ── TCB Everyday (calendar month cycle, minTxn 200K) ──
   {id:"tcb-7929",name:"TCB Everyday (C)",network:"Visa",last4:"7929",cardNum:"403280****7929",stmtDay:20,dueDay:4,color:"#C8102E",
-    cashbackCategories:[{category:"Online",rate:.05,maxCashback:500000,maxSpend:10000000}],
-    minSpend:0,calendarMonth:true,minTxnAmount:200000,note:"Hoàn 5% mọi GD Online ≥200K; chu kỳ tháng lịch (1→cuối tháng)",
-    annualFee:600000,afNext:"2026-11",afWaive:"là Khách hàng Inspire"},
+    cashbackCategories:[
+      {"category":"Online","rate":0.05,"maxCashback":500000,"maxSpend":10000000,"label":"Online trong nước"},
+      {"category":"Nước ngoài","rate":0.08,"maxCashback":500000,"maxSpend":6250000,"label":"Online quốc tế"}
+    ],
+    minSpend:0,
+    calendarMonth:true,
+    minTxnAmount:200000,
+    note:"U-Point (1 điểm ≈ 1đ): online trong nước 5%, online quốc tế 8%, chỉ GD ≥200K; tối đa 500K điểm/tháng (tháng lịch). Thưởng thêm: tổng chi 15–30tr/tháng x2 điểm (trần 500K); ≥30tr trần 700K (app không tính). Loại trừ MCC: chuyển/rút tiền, chứng khoán, cờ bạc, ví điện tử, điện nước 4900, viễn thông 4814/4816, game/app 5815–5818, 5999… Thể lệ hiệu lực đến 31/12/2026 — kiểm tra lại từ 01/2027. PTN 599K: miễn KH Inspire/Priority, hoặc chi 120tr năm trước.",
+    annualFee:599000,
+    afNext:"2026-11",
+    afWaive:"là Khách hàng Inspire",
+    sharedMaxCashback:500000,
+    sharedCats:["Online","Nước ngoài"],
+    excludeMcc:["4829","5944","5094","7631","6050","6051","6010","6011","6530","6211","6538","7801","7802","7995","9754","5960","6513","7311","7999","7399","5734","5735","5815","5816","5817","5818","5966","5967","5968","5969","4900","4814","4816","8999","5945","5999","4899"]},
   {id:"tcb-5166",name:"TCB Everyday (T)",network:"Visa",last4:"5166",cardNum:"403280****5166",stmtDay:20,dueDay:4,color:"#C8102E",
-    cashbackCategories:[{category:"Online",rate:.05,maxCashback:500000,maxSpend:10000000}],
-    minSpend:0,calendarMonth:true,minTxnAmount:200000,note:"Hoàn 5% mọi GD Online ≥200K; chu kỳ tháng lịch (1→cuối tháng)",
-    annualFee:600000,afNext:"2027-05",afWaive:"là Khách hàng Priority"},
+    cashbackCategories:[
+      {"category":"Online","rate":0.05,"maxCashback":500000,"maxSpend":10000000,"label":"Online trong nước"},
+      {"category":"Nước ngoài","rate":0.08,"maxCashback":500000,"maxSpend":6250000,"label":"Online quốc tế"}
+    ],
+    minSpend:0,
+    calendarMonth:true,
+    minTxnAmount:200000,
+    note:"U-Point (1 điểm ≈ 1đ): online trong nước 5%, online quốc tế 8%, chỉ GD ≥200K; tối đa 500K điểm/tháng (tháng lịch). Thưởng thêm: tổng chi 15–30tr/tháng x2 điểm (trần 500K); ≥30tr trần 700K (app không tính). Loại trừ MCC: chuyển/rút tiền, chứng khoán, cờ bạc, ví điện tử, điện nước 4900, viễn thông 4814/4816, game/app 5815–5818, 5999… Thể lệ hiệu lực đến 31/12/2026 — kiểm tra lại từ 01/2027. PTN 599K: miễn KH Inspire/Priority, hoặc chi 120tr năm trước.",
+    annualFee:599000,
+    afNext:"2027-05",
+    afWaive:"là Khách hàng Priority",
+    sharedMaxCashback:500000,
+    sharedCats:["Online","Nước ngoài"],
+    excludeMcc:["4829","5944","5094","7631","6050","6051","6010","6011","6530","6211","6538","7801","7802","7995","9754","5960","6513","7311","7999","7399","5734","5735","5815","5816","5817","5818","5966","5967","5968","5969","4900","4814","4816","8999","5945","5999","4899"]},
 
   // ── TCB Spark (calendar month; tổng CB max 500K chung; đổi danh mục 1 lần/ngày) ──
   {id:"tcb-6661",name:"TCB Spark",network:"MC",last4:"6661",cardNum:"510164****6661",stmtDay:20,dueDay:4,color:"#E8112D",
@@ -837,34 +914,49 @@ let ALL_CARDS=[
   // ── VPB JCB Z (thay LPB JCB Ultimate đã bỏ theo dõi) ──
   {id:"vpb-0277",name:"VPB JCB Z",network:"JCB",last4:"0277",cardNum:"356772****0277",stmtDay:27,dueDay:10,color:"#8B0F1F",
     cashbackCategories:[
-      {category:"Ẩm thực",rate:.15,maxCashback:500000,maxSpend:3333333},
-      {category:"Giải trí",rate:.15,maxCashback:500000,maxSpend:3333333},
-      {category:"Di chuyển",rate:.15,maxCashback:500000,maxSpend:3333333}
+      {"category":"Ẩm thực","rate":0.15,"maxCashback":500000,"maxSpend":3333333,"label":"Ăn uống (5811/5812/5813/5921/5462)"},
+      {"category":"Giải trí","rate":0.15,"maxCashback":500000,"maxSpend":3333333,"label":"Giải trí & Fitness (5734/5735/7832/7997)"},
+      {"category":"Di chuyển","rate":0.15,"maxCashback":500000,"maxSpend":3333333,"label":"Di chuyển & đặt đồ ăn (4121 + 5814 fastfood)"}
     ],
-    minSpend:0,sharedMaxCashback:1000000,
-    note:"Hoàn 15% max 500K/lĩnh vực (Ăn uống / Giải trí-Fitness / Di chuyển & đặt đồ ăn); tổng max 1tr/kỳ; chu kỳ theo sao kê (27→26)",
-    annualFee:399000,afNext:"2027-09",afWaive:"Miễn nếu chi ≥80tr/năm; nếu không charge 399K vào Tháng 9/2027"},
+    minSpend:0,
+    sharedMaxCashback:1000000,
+    note:"Thể lệ 27/08/2026–31/12/2027: Ăn uống / Giải trí & Fitness / Di chuyển & đặt đồ ăn (Be, Grab, ShopeeFood; đồ ăn nhanh 5814 tính vào nhóm này) mỗi nhóm 15% tối đa 500K, tổng tối đa 1tr/kỳ sao kê (27→26). Không cần chi tiêu tối thiểu. CB vào tài khoản hoàn tiền trên VPBank NEO, chuyển về thẻ khi ≥500K, hạn 24 tháng. Không tính: ví điện tử, nạp tiền, rút tiền, trả góp, phí/lãi.",
+    annualFee:399000,
+    afNext:"2027-09",
+    afWaive:"Miễn nếu chi ≥80tr/năm; nếu không charge 399K vào Tháng 9/2027"},
 
   // ── HDB Visa EZ Gold (calendar month) ──
   {id:"hdb-4497",name:"HDB Visa EZ",network:"Visa",last4:"4497",cardNum:"498767****4497",stmtDay:20,dueDay:4,color:"#ED1C24",
     cashbackCategories:[
-      {category:"Online",rate:.06,maxCashback:200000,maxSpend:3333333,hiRate:.10,hiMaxCashback:400000,hiMaxSpend:4000000},
-      {category:"Ẩm thực",rate:.04,maxCashback:100000,maxSpend:2500000,hiRate:.08,hiMaxCashback:200000,hiMaxSpend:2500000}
+      {"category":"Online","rate":0.06,"maxCashback":200000,"maxSpend":3333333,"hiRate":0.1,"hiMaxCashback":400000,"hiMaxSpend":4000000},
+      {"category":"Ẩm thực","rate":0.04,"maxCashback":100000,"maxSpend":2500000,"hiRate":0.08,"hiMaxCashback":200000,"hiMaxSpend":2500000,"label":"Ăn uống (5811/5812/5813/5814/5462)"}
     ],
-    minSpend:0,calendarMonth:true,tierThreshold:10000000,
-    note:"Nhảy bậc theo tổng chi kỳ: <10tr Online 6% max200K, Ẩm thực 4% max100K; ≥10tr Online 10% max400K, Ẩm thực 8% max200K. 2 lĩnh vực độc lập; chu kỳ tháng lịch",
-    annualFee:440000,afNext:"2026-12",afDay:3,afWaive:"100tr/năm (HDBank Gold, CT 01/04/2025–31/03/2027)"},
+    minSpend:0,
+    calendarMonth:true,
+    tierThreshold:10000000,
+    note:"HDBank EZCard: mốc 10tr/tháng chỉ tính chi tiêu ONLINE + ĂN UỐNG hợp lệ (không phải tổng chi). <10tr: Online 6% tối đa 200K, Ăn uống 4% tối đa 100K; ≥10tr: Online 10% tối đa 400K, Ăn uống 8% tối đa 200K. Tháng dương lịch, trả tháng sau, tối thiểu 50K/tháng mới hoàn. GD vừa online vừa ăn uống tính theo online. Không tính: ví điện tử/QR, hoá đơn tiện ích, quảng cáo MXH.",
+    annualFee:440000,
+    afNext:"2026-12",
+    afDay:3,
+    afWaive:"100tr/năm (HDBank Gold, CT 01/04/2025–31/03/2027)",
+    tierCats:["Online","Ẩm thực"],
+    excludeMcc:["4829","6050","6051","6010","6011","6211","6538","7801","7802","7995","9754","6513","7399","5968","5969","4900","4814","4899","9311","7800","9211","9222","9223","6012","5960","7311"]},
 
   // ── HDB Vietjet Platinum (calendar month, corrected caps) ──
   {id:"hdb-1541",name:"HDB Vietjet Plat",network:"Visa",last4:"1541",cardNum:"416259****1541",stmtDay:20,dueDay:4,color:"#ED1C24",
     cashbackCategories:[
-      {category:"Ẩm thực",rate:.10,maxCashback:300000,maxSpend:3000000},
-      {category:"Du lịch",rate:.10,maxCashback:300000,maxSpend:3000000},
-      {category:"Vé Vietjet",rate:.10,maxCashback:500000,maxSpend:5000000}
+      {"category":"Ẩm thực","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Ăn uống (không gồm fastfood 5814)","onlyMcc":["5811","5812","5813","5921"]},
+      {"category":"Du lịch","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Đại lý du lịch (MCC 4722)","onlyMcc":["4722"]},
+      {"category":"Vé Vietjet","rate":0.1,"maxCashback":500000,"maxSpend":5000000}
     ],
-    minSpend:0,calendarMonth:true,sharedMaxCashback:300000,sharedCats:["Ẩm thực","Du lịch"],
-    note:"Ẩm thực & Du lịch max CB 300K chung (không bao gồm Fastfood); Vé Vietjet riêng max 500K; chu kỳ tháng lịch",
-    annualFee:990000,afNext:"2027-02",afWaive:"180tr/năm (HDBank Platinum, CT 01/04/2025–31/03/2027)"},
+    minSpend:0,
+    calendarMonth:true,
+    sharedMaxCashback:300000,
+    sharedCats:["Ẩm thực","Du lịch"],
+    note:"Du lịch (chỉ MCC 4722, không tính vé mua trên web/app Vietjet) & Ăn uống (5811/5812/5813/5921, không gồm 5814) 10%, tối đa 300K/tháng CHUNG. Vé Vietjet mua trên vietjetair.com/app Vietjet (chủ thẻ có tên trên vé) 10% tối đa 500K/tháng riêng. Tháng dương lịch, trả tháng sau, làm tròn xuống bội 10K. Không tính ví điện tử/QR.",
+    annualFee:990000,
+    afNext:"2027-02",
+    afWaive:"180tr/năm (HDBank Platinum, CT 01/04/2025–31/03/2027)"},
 
   // ── Vikki Go (thay Seabank Sea-Easy đã bỏ theo dõi) — không cashback, free PTN trọn đời ──
   {id:"vikki-5977",name:"Vikki Go (T)",network:"MC",last4:"5977",cardNum:"526263****5977",stmtDay:15,dueDay:10,color:"#F04E2A",
@@ -873,9 +965,18 @@ let ALL_CARDS=[
 
   // ── Sacombank Platinum AMEX (bỏ điều kiện tối thiểu) ──
   {id:"sacom-9870",name:"Sacom Plat AMEX",network:"Amex",last4:"9870",cardNum:"370989****9870",stmtDay:30,dueDay:20,color:"#0054A4",
-    cashbackCategories:[{category:"Du lịch",rate:.20,maxCashback:1000000,maxSpend:5000000}],
-    minSpend:0,note:"Max 1tr/tháng; Du lịch gồm Agoda, hotel, vé máy bay",
-    annualFee:600000,afNext:"2027-03",afWaive:"300tr/năm"},
+    cashbackCategories:[
+      {"category":"Du lịch","rate":0.2,"maxCashback":1000000,"maxSpend":5000000,"label":"Du lịch (hãng bay, khách sạn, đại lý 4722)"},
+      {"category":"Nước ngoài","rate":0.1,"maxCashback":1000000,"maxSpend":10000000,"label":"POS nước ngoài 10% (online nước ngoài chỉ 5%)"}
+    ],
+    minSpend:0,
+    note:"Du lịch 20% (hãng bay 4511 & 3000–3301, khách sạn 7011 & 3501–3836, đại lý 4722 — trừ một số mã), POS nước ngoài 10%, online nước ngoài 5%, chi tiêu khác 0,5% (app không tính 5% & 0,5%). TỔNG mọi khoản hoàn tối đa 1tr/kỳ, tối thiểu 10K. Không tính: chứng khoán, cờ bạc, trang sức 5944, điện nước 4900, GD VND tại đơn vị nước ngoài (Agoda, Amazon…). CB ghi có 20–25 tháng sau.",
+    annualFee:600000,
+    afNext:"2027-03",
+    afWaive:"300tr/năm",
+    sharedMaxCashback:1000000,
+    sharedCats:["Du lịch","Nước ngoài"],
+    excludeMcc:["6211","7800","7801","7802","9406","7995","5944","4900"]},
 
   // ── MB JCB Ultimate (2 cards) ──
   {id:"mb-4887",name:"MB JCB Ultimate (C)",network:"JCB",last4:"4887",cardNum:"356772****4887",stmtDay:8,dueDay:20,color:"#003399",
@@ -900,11 +1001,17 @@ let ALL_CARDS=[
   // ── MB JCB Hi Collection (T) — Di chuyển & CHTL (cửa hàng tiện lợi) 10% max 50K/danh mục ──
   {id:"mb-2624",name:"MB JCB Hi Collection (T)",network:"JCB",last4:"2624",cardNum:"356418****2624",stmtDay:8,dueDay:20,color:"#0B4DA2",
     cashbackCategories:[
-      {category:"Di chuyển",rate:.10,maxCashback:50000,maxSpend:500000},
-      {category:"Siêu thị",rate:.10,maxCashback:50000,maxSpend:500000,label:"Cửa hàng tiện lợi (CHTL)"}
+      {"category":"Di chuyển","rate":0.1,"maxCashback":100000,"maxSpend":1000000,"label":"Grab / Xanh SM / Be (MCC 4121)","onlyMcc":["4121"]},
+      {"category":"Giải trí","rate":0.1,"maxCashback":100000,"maxSpend":1000000,"label":"Dịch vụ số trả phí (Google, Apple, công cụ AI)"}
     ],
-    minSpend:0,note:"Di chuyển & CHTL (cửa hàng tiện lợi/chuỗi bán lẻ): mỗi danh mục 10% max 50K; chu kỳ sao kê (chốt ngày 8)",
-    annualFee:199000,afNext:"2027-08",afWaive:"20tr/năm"},
+    minSpend:0,
+    note:"Thể lệ mới (đăng 10/10/2026): Di chuyển (chỉ Grab, Xanh SM, Be — MCC 4121) 10% tối đa 100K; Dịch vụ số trả phí hàng kỳ (Google, Apple Billing, công cụ AI 5734) 10% tối đa 100K; tổng tối đa 200K/kỳ. Điều kiện: chi lĩnh vực KHÁC ≥500K/kỳ (không tính MCC rủi ro 4111/4131/4789/4829/6011/6051/6211/7801/7995 — nhập lĩnh vực Risk_MB). Đã BỎ nhóm cửa hàng tiện lợi. Hoàn theo thứ tự đến khi hết ngân sách.",
+    annualFee:199000,
+    afNext:"2027-08",
+    afWaive:"20tr/năm",
+    sharedMaxCashback:200000,
+    sharedCats:["Di chuyển","Giải trí"],
+    minOtherSpend:500000},
 
   // ── HSBC Live+ (calendar month) ──
   {id:"hsbc-3008",name:"HSBC Live+",network:"Visa",last4:"3008",cardNum:"437841****3008",stmtDay:4,dueDay:27,color:"#C8102E",
@@ -925,43 +1032,66 @@ let ALL_CARDS=[
   // ── Sacombank Uniq 4499 ──
   {id:"sacom-4499",name:"Sacom Uniq (C)",network:"Visa",last4:"4499",cardNum:"436438****4499",stmtDay:5,dueDay:27,color:"#0054A4",
     cashbackCategories:[
-      {category:"Siêu thị",rate:.20,maxCashback:300000,maxSpend:1500000},
-      {category:"Di chuyển",rate:.20,maxCashback:300000,maxSpend:1500000}
+      {"category":"Siêu thị","rate":0.2,"maxCashback":300000,"maxSpend":1500000},
+      {"category":"Di chuyển","rate":0.2,"maxCashback":300000,"maxSpend":1500000}
     ],
-    minSpend:0,sharedMaxCashback:300000,note:"Max 300K chung Siêu thị & Di chuyển",
-    annualFee:600000,afNext:"2027-07",afWaive:"300tr/năm"},
+    minSpend:0,
+    sharedMaxCashback:300000,
+    note:"Siêu thị/CH tiện lợi & Di chuyển 20%, tối đa 300K/kỳ CHUNG cho cả 2 nhóm; chi tiêu khác 0,5% tối đa 300K (app không tính); tổng tối đa 600K/kỳ, tối thiểu 10K. GD đầu tiên mỗi nhóm trong 30 ngày đầu kích hoạt 50%. Không tính: chứng khoán, cờ bạc, trang sức, điện nước, GD VND tại đơn vị nước ngoài. CB ghi có 10–15 tháng sau.",
+    annualFee:600000,
+    afNext:"2027-07",
+    afWaive:"300tr/năm",
+    excludeMcc:["6211","7800","7801","7802","9406","7995","5944","4900"]},
 
   // ── Sacombank Uniq 3007 (stmtDay=27, dueDay=22) ──
   {id:"sacom-3007",name:"Sacom Uniq (T)",network:"Visa",last4:"3007",cardNum:"436438****3007",stmtDay:27,dueDay:22,color:"#0054A4",
     cashbackCategories:[
-      {category:"Siêu thị",rate:.20,maxCashback:300000,maxSpend:1500000},
-      {category:"Di chuyển",rate:.20,maxCashback:300000,maxSpend:1500000}
+      {"category":"Siêu thị","rate":0.2,"maxCashback":300000,"maxSpend":1500000},
+      {"category":"Di chuyển","rate":0.2,"maxCashback":300000,"maxSpend":1500000}
     ],
-    minSpend:0,sharedMaxCashback:300000,note:"Max 300K chung Siêu thị & Di chuyển",
-    annualFee:600000,afNext:"2027-03",afWaive:"300tr/năm"},
+    minSpend:0,
+    sharedMaxCashback:300000,
+    note:"Siêu thị/CH tiện lợi & Di chuyển 20%, tối đa 300K/kỳ CHUNG cho cả 2 nhóm; chi tiêu khác 0,5% tối đa 300K (app không tính); tổng tối đa 600K/kỳ, tối thiểu 10K. GD đầu tiên mỗi nhóm trong 30 ngày đầu kích hoạt 50%. Không tính: chứng khoán, cờ bạc, trang sức, điện nước, GD VND tại đơn vị nước ngoài. CB ghi có 10–15 tháng sau.",
+    annualFee:600000,
+    afNext:"2027-03",
+    afWaive:"300tr/năm",
+    excludeMcc:["6211","7800","7801","7802","9406","7995","5944","4900"]},
 
   // ── CIMB (calendar month, independent cats) ──
   {id:"cimb-6112",name:"CIMB Revi",network:"Visa",last4:"6112",cardNum:"472626****6112",stmtDay:25,dueDay:8,color:"#8B0020",
     cashbackCategories:[
-      {category:"Siêu thị",rate:.20,maxCashback:100000,maxSpend:500000,catMin:400000},
-      {category:"Du lịch",rate:.20,maxCashback:100000,maxSpend:500000,catMin:400000},
-      {category:"Online",rate:.20,maxCashback:100000,maxSpend:500000,catMin:400000,label:"Mua sắm (bao gồm Shopee)"},
-      {category:"Di chuyển",rate:.20,maxCashback:100000,maxSpend:500000,catMin:400000}
+      {"category":"Siêu thị","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"label":"Siêu thị / CHTL (5411, 5499 — POS)","onlyMcc":["5411","5499"]},
+      {"category":"Du lịch","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000},
+      {"category":"Online","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"label":"Mua sắm trực tuyến (MCC 5262)","onlyMcc":["5262"]},
+      {"category":"Di chuyển","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"onlyMcc":["4121"]},
+      {"category":"Giải trí","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"label":"Phí gói dịch vụ định kỳ (4899, 5815)","onlyMcc":["4899","5815"]}
     ],
-    minSpend:3000000,calendarMonth:true,cbUntil:"2026-12-31",note:"KM theo quý (Q4/2026: 01/10–31/12/2026): 4 lĩnh vực CB độc lập 20%, mỗi lĩnh vực max 100K & phải chi ≥400K/lĩnh vực mới được hoàn; tổng chi tối thiểu 3tr/tháng; chu kỳ tháng lịch. Hết quý cần cập nhật thể lệ quý mới.",
-    annualFee:200000,afNext:"2026-10",afWaive:"12tr/năm"},
+    minSpend:3000000,
+    calendarMonth:true,
+    cbUntil:"2026-12-31",
+    note:"KM Q4/2026 (01/10–31/12/2026 hoặc hết ngân sách), KH thường: 5 nhóm 20% — Di chuyển (4121), Siêu thị/CHTL (5411, 5499, POS), Mua sắm online (5262), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838), Phí dịch vụ định kỳ (4899, 5815): mỗi nhóm tối đa 100K & phải chi ≥400K/nhóm; tổng tối đa 500K/tháng; tổng chi tối thiểu 3tr/tháng; tháng dương lịch. Thể lệ Q1/2027 chưa công bố — cập nhật khi có.",
+    annualFee:200000,
+    afNext:"2026-10",
+    afWaive:"12tr/năm",
+    sharedMaxCashback:500000},
 
   // ── CIMB Revi Preferred (KH Ưu tiên) — 5 lĩnh vực 20%, ngưỡng 800K/lĩnh vực, max 200K/lĩnh vực ──
   {id:"cimb-6379",name:"CIMB Revi Preferred",network:"Visa",last4:"6379",cardNum:"472626****6379",stmtDay:25,dueDay:8,color:"#A3123C",
     cashbackCategories:[
-      {category:"Ẩm thực",rate:.20,maxCashback:200000,maxSpend:1000000,catMin:800000},
-      {category:"Siêu thị",rate:.20,maxCashback:200000,maxSpend:1000000,catMin:800000},
-      {category:"Du lịch",rate:.20,maxCashback:200000,maxSpend:1000000,catMin:800000},
-      {category:"Online",rate:.20,maxCashback:200000,maxSpend:1000000,catMin:800000,label:"Mua sắm (bao gồm Shopee)"},
-      {category:"Di chuyển",rate:.20,maxCashback:200000,maxSpend:1000000,catMin:800000}
+      {"category":"Di chuyển","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"onlyMcc":["4121"]},
+      {"category":"Siêu thị","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"onlyMcc":["5411","5499"]},
+      {"category":"Mua sắm","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"label":"Mua sắm (POS & online)","onlyMcc":["5262","5311","5611","5621","5641","5651","5691"]},
+      {"category":"Du lịch","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000},
+      {"category":"Giáo dục","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"label":"Giáo dục (nhóm tự chọn trên OCTO)","onlyMcc":["8211","8220","8299"]}
     ],
-    minSpend:10000000,calendarMonth:true,note:"5 lĩnh vực CB độc lập 20%, mỗi lĩnh vực max 200K & phải chi ≥800K/lĩnh vực mới được hoàn; tổng chi tối thiểu 10tr/tháng; chu kỳ tháng lịch; KH Ưu tiên",
-    annualFee:0,afNext:"2027-08",afWaive:"Miễn phí — KH Ưu tiên"},
+    minSpend:10000000,
+    calendarMonth:true,
+    note:"KM Preferred Q4/2026 (01/10–31/12/2026): cố định Di chuyển (4121), Siêu thị (5411, 5499), Mua sắm (5262, 5311, 5611, 5621, 5641, 5651, 5691), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838) + 1 nhóm tự chọn trên OCTO (anh chọn Giáo dục: 8211, 8220, 8299). Tổng chi 10–<50tr/tháng: 20% mỗi nhóm tối đa 200K, phải chi ≥800K/nhóm; ≥50tr: tối đa 400K/nhóm nhưng phải chi ≥2tr/nhóm (app vẫn dùng ngưỡng 800K). Tổng tối đa 2tr/tháng. Tháng dương lịch. Thể lệ Q1/2027 chưa công bố.",
+    annualFee:0,
+    afNext:"2027-08",
+    afWaive:"Miễn phí — KH Ưu tiên",
+    tierThreshold:50000000,
+    cbUntil:"2026-12-31"},
 
   // ── SHB MC Cashback (firstCatOnly; 2 nhóm cap; tổng max 500K/kỳ) ──
   {id:"shb-7936",name:"SHB MC Cashback",network:"MC",last4:"7936",cardNum:"533398****7936",stmtDay:5,dueDay:20,color:"#E4002B",
@@ -981,29 +1111,45 @@ let ALL_CARDS=[
   // ── BIDV JCB Well-Being (T) — số 3761 ──
   {id:"bidv-3761",name:"BIDV Well-Being (T)",network:"JCB",last4:"3761",cardNum:"356592****3761",stmtDay:20,dueDay:5,color:"#00954C",
     cashbackCategories:[
-      {category:"Y tế",rate:.05,maxCashback:200000,maxSpend:4000000,hiRate:.10,hiMaxCashback:400000,hiMaxSpend:4000000},
-      {category:"Bảo hiểm",rate:.03,maxCashback:200000,maxSpend:6666667,hiRate:.06,hiMaxCashback:400000,hiMaxSpend:6666667},
-      {category:"Thời trang",rate:.03,maxCashback:200000,maxSpend:6666667,hiRate:.06,hiMaxCashback:400000,hiMaxSpend:6666667}
+      {"category":"Y tế","rate":0.05,"maxCashback":200000,"maxSpend":4000000,"hiRate":0.1,"hiMaxCashback":400000,"hiMaxSpend":4000000,"onlyMcc":["8062","8050","8099","8021","8042","8071"]},
+      {"category":"Bảo hiểm","rate":0.03,"maxCashback":200000,"maxSpend":6666667,"hiRate":0.06,"hiMaxCashback":400000,"hiMaxSpend":6666667,"onlyMcc":["6300"]},
+      {"category":"Thời trang","rate":0.03,"maxCashback":200000,"maxSpend":6666667,"hiRate":0.06,"hiMaxCashback":400000,"hiMaxSpend":6666667,"onlyMcc":["5641","5611","5621","5651","5691"]}
     ],
-    minSpend:0,calendarMonth:true,sharedMaxCashback:200000,hiSharedMaxCashback:400000,tierThreshold:10000000,
-    note:"Nhảy bậc theo tổng chi kỳ: <10tr Y tế 5%/BH 3%/Thời trang 3% (tổng max 200K); ≥10tr Y tế 10%/BH 6%/Thời trang 6% (tổng max 400K). Chu kỳ tháng lịch",
-    annualFee:800000,afNext:"2027-07",afWaive:"50tr/năm"},
+    minSpend:0,
+    calendarMonth:true,
+    sharedMaxCashback:200000,
+    hiSharedMaxCashback:400000,
+    tierThreshold:10000000,
+    note:"BIDV Loyalty GĐ2 (01/07–31/12/2026), Bpoint 1 điểm = 1đ, đổi từ 600K điểm. Tổng chi tháng (dương lịch) <10tr: Y tế 5% / BH 3% / Thời trang 3%, tổng tối đa 200K; ≥10tr: 10% / 6% / 6%, tổng tối đa 400K (KH Private/Elite: 300K / 500K). Y tế: 8062, 8050, 8099, 8021, 8042, 8071; BH 6300; Thời trang 5641, 5611, 5621, 5651, 5691. Chưa có thể lệ 2027.",
+    annualFee:800000,
+    afNext:"2027-07",
+    afWaive:"50tr/năm",
+    excludeMcc:["4900","4899","4814","4816","6011","6211","6050","9311","6051","7801","7995","6012","6540","6532","6533","6538","4829","5541","5542"]},
 
   // ── BIDV Cashback Online — NEW (số 1768; chỉ GD online; nhảy bậc mốc 10tr/tháng) ──
   {id:"bidv-1768",name:"BIDV Cashback Online",network:"Visa",last4:"1768",cardNum:"427126****1768",stmtDay:20,dueDay:5,color:"#0E8A7D",
     cashbackCategories:[
-      {category:"Online Shopee/Tiktok",rate:.04,maxCashback:150000,maxSpend:3750000,hiRate:.06,hiMaxCashback:300000,hiMaxSpend:5000000},
-      {category:"Online",rate:.02,maxCashback:300000,maxSpend:15000000,hiRate:.03,hiMaxCashback:600000,hiMaxSpend:20000000}
+      {"category":"Online Shopee/Tiktok","rate":0.04,"maxCashback":150000,"maxSpend":3750000,"hiRate":0.06,"hiMaxCashback":300000,"hiMaxSpend":5000000},
+      {"category":"Online","rate":0.02,"maxCashback":300000,"maxSpend":15000000,"hiRate":0.03,"hiMaxCashback":600000,"hiMaxSpend":20000000}
     ],
-    minSpend:0,calendarMonth:true,sharedMaxCashback:300000,hiSharedMaxCashback:600000,tierThreshold:10000000,
-    note:"Chỉ hoàn giao dịch online. Nhảy bậc theo tổng chi tiêu/tháng: <10tr → Shopee/TiktokShop 4% (max 150K), online khác 2%, tổng max 300K/tháng; ≥10tr → Shopee/TiktokShop 6% (max 300K), online khác 3%, tổng max 600K/tháng. Chu kỳ tháng lịch",
-    annualFee:1000000,afNext:"2027-08",afWaive:"30tr/năm"},
+    minSpend:0,
+    calendarMonth:true,
+    sharedMaxCashback:300000,
+    hiSharedMaxCashback:600000,
+    tierThreshold:10000000,
+    note:"BIDV Loyalty GĐ2 (01/07–31/12/2026), chỉ GD online, tháng dương lịch. Mốc 10tr tính TỔNG chi của thẻ. <10tr: Shopee/TiktokShop 4% (tối đa 150K), online khác 2%; ≥10tr: 6% (tối đa 300K), 3%. Tổng tối đa/tháng: KH thường 200K (<10tr) / 500K (≥10tr); KH Private/Elite 300K / 600K (app đang dùng mức Private/Elite). Chưa có thể lệ 2027.",
+    annualFee:1000000,
+    afNext:"2027-08",
+    afWaive:"30tr/năm"},
 
   // ── TCB Priority Signature — NEW (premium; cashback chưa đủ dữ liệu để tính) ──
   {id:"tcb-8678",name:"TCB Priority Signature",network:"Visa",last4:"8678",cardNum:"483931****8678",stmtDay:0,dueDay:0,color:"#26324D",
-    cashbackCategories:[],minSpend:0,
+    cashbackCategories:[],
+    minSpend:0,
     note:"Hoàn 5% nhà hàng, 3% du lịch & khách sạn (chưa có mốc/kỳ trong app — chỉ theo dõi phí thường niên).",
-    annualFee:1500000,afNext:"2027-01",afWaive:"là Khách hàng Priority"},
+    annualFee:1499000,
+    afNext:"2027-01",
+    afWaive:"là Khách hàng Priority/Private (nếu không: miễn khi chi 250tr năm trước)"},
 
   // ── Agribank Lộc Việt (Napas nội địa) — KM 8% mọi GD, max 400K/tháng đến 31/03/2027 ──
   {id:"agri-2289",name:"Agribank Lộc Việt",network:"Napas",last4:"2289",cardNum:"970405******2289",stmtDay:0,dueDay:0,color:"#AE1C3F",
@@ -1068,13 +1214,21 @@ let ALL_CARDS=[
 
   // ── VIB Premier Boundless — NEW (không cashback) ──
   {id:"vib-6970",name:"VIB Premier Boundless",network:"MC",last4:"6970",cardNum:"513094****6970",stmtDay:20,dueDay:14,color:"#1B2A4A",
-    cashbackCategories:[],minSpend:0,note:"Không có cashback — chỉ theo dõi phí thường niên.",
-    annualFee:1300000,afNext:"2027-07",afWaive:"300tr/năm"},
+    cashbackCategories:[],
+    minSpend:0,
+    note:"Không có cashback — chỉ theo dõi phí thường niên.",
+    annualFee:1299000,
+    afNext:"2027-07",
+    afWaive:"300tr/năm"},
 
   // ── UOB PRVI Miles — NEW (không cashback) ──
   {id:"uob-5021",name:"UOB PRVI Miles",network:"MC",last4:"5021",cardNum:"533948****5021",stmtDay:12,dueDay:29,color:"#003DA5",
-    cashbackCategories:[],minSpend:0,note:"Không có cashback (tích dặm) — chỉ theo dõi phí thường niên.",
-    annualFee:3000000,afNext:"2027-06",afWaive:"60tr/năm"}
+    cashbackCategories:[],
+    minSpend:0,
+    note:"Không có cashback (tích dặm) — chỉ theo dõi phí thường niên. PTN 1.500.000đ (chưa VAT).",
+    annualFee:1500000,
+    afNext:"2027-06",
+    afWaive:"60tr/năm"}
 ];
 window.ALL_CARDS = ALL_CARDS; // expose so ctRef.mergeCloudCards can mutate the array
 
@@ -1418,7 +1572,9 @@ function isCatActive(card,ct,category){
 // Card có card.tierThreshold + per-cat hiRate/hiMaxCashback/hiMaxSpend (+ card.hiSharedMaxCashback).
 // Khi tổng chi tiêu kỳ >= tierThreshold → dùng bậc cao.
 function cycleSpendTotal(card,ct){return Math.max(ct.reduce((s,t)=>s+t.amount,0),0)}
-function tierHi(card,ct){return !!(card.tierThreshold&&cycleSpendTotal(card,ct)>=card.tierThreshold)}
+// card.tierCats: mốc bậc chỉ tính chi tiêu của các lĩnh vực này (vd HDB EZCard: chỉ online + ăn uống hợp lệ)
+function tierSpend(card,ct){return card.tierCats?Math.max(ct.filter(t=>card.tierCats.includes(t.category)).reduce((s,t)=>s+t.amount,0),0):cycleSpendTotal(card,ct)}
+function tierHi(card,ct){return !!(card.tierThreshold&&tierSpend(card,ct)>=card.tierThreshold)}
 // Hạng hội viên hiện tại (VIB MAX): rate/max theo hạng đã chọn, override cả spend-tier
 function memberTier(card){
   if(!card.memberTiers)return null;
@@ -3060,12 +3216,12 @@ function renderCardDetail(){
     const picked=getPickedCats(card,ct&&ct[0]?parseLocalDate(ct[0].date):new Date());
     w.appendChild(h("div",{className:"detail-section",style:{marginTop:"10px"}},`Nhóm hoàn ${card.pickCount} nhóm — kỳ này`));
     const box=h("div",{style:{padding:"8px 12px",background:"var(--bg2)",borderRadius:"8px",marginBottom:"8px"}});
-    box.appendChild(h("div",{className:"hint",style:{marginBottom:"6px"}},`Đang chọn: ${picked.join(", ")||"(chưa chọn)"} · đổi 1 lần/kỳ trên MyVIB — chọn ở đây cho khớp`));
+    box.appendChild(h("div",{className:"hint",style:{marginBottom:"6px"}},`Đang chọn: ${picked.join(", ")||"(chưa chọn)"} · ${card.pickHint||"đổi 1 lần/kỳ trên MyVIB"} — chọn ở đây cho khớp`));
     const chipRow=h("div",{style:{display:"flex",flexWrap:"wrap",gap:"6px"}});
     card.pickOptions.forEach(cat=>{
-      const on=picked.includes(cat),full=picked.length>=card.pickCount&&!on;
+      const on=picked.includes(cat),full=card.pickCount>1&&picked.length>=card.pickCount&&!on;
       chipRow.appendChild(h("button",{className:"chip"+(on?" sel":""),style:full?{opacity:.4}:{},
-        onClick:()=>{let next=on?picked.filter(c=>c!==cat):(full?picked:[...picked,cat]);setPickedCats(card,next);render()}},
+        onClick:()=>{let next=card.pickCount===1?[cat]:(on?picked.filter(c=>c!==cat):(full?picked:[...picked,cat]));setPickedCats(card,next);render()}},
         (CAT_ICONS[cat]||"")+" "+cat));
     });
     box.appendChild(chipRow);
