@@ -3689,14 +3689,15 @@ function shopsForCategory(cat){
   // So khớp lĩnh vực không phân biệt dấu/hoa-thường/khoảng trắng thừa (iPhone hay gõ dạng Unicode tổ hợp → "Di chuyển" ≠ "Di chuyển")
   const nc=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/\s+/g," ").trim().toLowerCase();
   const want=nc(cat);
-  const out=[...(SHOP_SUGGESTIONS[cat]||[])],seen=new Set(out.map(x=>String(x).toLowerCase()));
-  try{
-    const r=window.ctRef;
-    (r&&r.getShops?r.getShops():[]).forEach(s=>{
-      const n=s&&s.name;if(!n||nc(s.category)!==want)return;
-      const k=String(n).toLowerCase();if(seen.has(k))return;seen.add(k);out.push(n);
-    });
-  }catch{}
+  // Gộp trùng theo khoá chuẩn hoá (bỏ dấu/khoảng trắng/ký tự đặc biệt) + tên phụ (aliases): seed "HaiYen" và
+  // shop cloud "HaiYen-8043" (alias "HaiYen") chỉ hiện 1 chip — ưu tiên tên trên cloud (tên chuẩn dùng chung).
+  const out=[],seen=new Set();
+  const add=(name,keys)=>{const ks=[name,...(keys||[])].map(shopKeyC).filter(Boolean);if(!ks.length||ks.some(k=>seen.has(k)))return;ks.forEach(k=>seen.add(k));out.push(name)};
+  let cloud=[];
+  try{const r=window.ctRef;cloud=(r&&r.getShops?r.getShops():[]).filter(x=>x&&x.name)}catch{}
+  const byKey=new Map();cloud.forEach(x=>[x.name,...(x.aliases||[])].forEach(a=>{const k=shopKeyC(a);if(k&&!byKey.has(k))byKey.set(k,x)}));
+  (SHOP_SUGGESTIONS[cat]||[]).forEach(n=>{const c=byKey.get(shopKeyC(n));c?add(c.name,[n,...(c.aliases||[])]):add(n)});
+  cloud.forEach(x=>{if(nc(x.category)===want)add(x.name,x.aliases||[])});
   return out.sort((a,b)=>String(a).localeCompare(String(b),"vi"));
 }
 function shopSuggestNodes(){
