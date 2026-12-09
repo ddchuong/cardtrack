@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612091453';</script>
+<script>window.CT_BUILD='v202612091510';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -3879,6 +3879,21 @@ function renderDocsTab(){
   w.appendChild(h("div",{id:"docs-slot",style:{borderRadius:"12px",background:"var(--bg2)"}}));
   return w;
 }
+// Chèn CSS chống trượt ngang (chỉ lúc hiển thị, không sửa file gốc): khoá bề ngang, chỉ cho kéo dọc + pinch-zoom,
+// bảng/ảnh rộng thì tự cuộn ngang trong chính nó thay vì đẩy cả trang.
+function docsFixHtml(html){
+  const css='<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    +'<style id="ct-docs-fix">html,body{max-width:100%!important;overflow-x:hidden!important;-webkit-text-size-adjust:100%}'
+    +'html{touch-action:pan-y pinch-zoom}body{overscroll-behavior-x:none}'
+    +'img,svg,video,canvas,iframe{max-width:100%;height:auto}'
+    +'table{max-width:100%}th,td{overflow-wrap:anywhere;word-break:break-word}'
+    +'input[type=range]{min-width:0}input,select,textarea{max-width:100%}'
+    +'@media (max-width:420px){table{font-size:13px!important}th,td{padding:6px 4px!important}'
+    +'input[type=number]{width:84px!important}.unit{min-width:0!important}}'
+    +'pre,code{white-space:pre-wrap;word-break:break-word}</style>';
+  const s=String(html||"");
+  return /<head[^>]*>/i.test(s)?s.replace(/<head[^>]*>/i,m=>m+css):css+s;
+}
 function syncDocsLayer(){
   let layer=document.getElementById("ct-docs-layer");
   const ca=_docs.sel?docsCacheGet(_docs.sel):null;
@@ -3889,7 +3904,9 @@ function syncDocsLayer(){
     layer.style.cssText="position:fixed;z-index:30;overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)";
     const fr=document.createElement("iframe");fr.title="Tài liệu";
     fr.setAttribute("sandbox","allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals allow-downloads");
-    fr.style.cssText="width:100%;height:100%;border:0;display:block;background:#fff";
+    // iOS Safari tự nới iframe theo chiều rộng nội dung → kéo dọc bị trượt ngang. width:1px+min-width:100% ép đúng bề ngang.
+    fr.style.cssText="width:1px;min-width:100%;max-width:100%;height:100%;border:0;display:block;background:#fff";
+    fr.setAttribute("scrolling","yes");
     const close=document.createElement("button");close.id="ct-docs-close";close.textContent="✕ Thu nhỏ";
     close.style.cssText="position:absolute;top:8px;right:8px;z-index:2;display:none;padding:6px 12px;border-radius:999px;border:0;background:rgba(0,0,0,.65);color:#fff;font-weight:700;cursor:pointer";
     close.onclick=()=>{_docs.full=false;syncDocsLayer()};
@@ -3897,7 +3914,7 @@ function syncDocsLayer(){
     window.addEventListener("resize",()=>syncDocsLayer());
   }
   const fr=layer.querySelector("iframe"),sig=_docs.sel+"|"+ca.u;
-  if(layer.dataset.sig!==sig){fr.srcdoc=ca.html;layer.dataset.sig=sig}
+  if(layer.dataset.sig!==sig){fr.srcdoc=docsFixHtml(ca.html);layer.dataset.sig=sig}
   layer.style.display="block";
   const close=document.getElementById("ct-docs-close");
   if(_docs.full){
