@@ -3703,7 +3703,7 @@ function shopSuggestNodes(){
   const all=shopsForCategory(state.addCategory);
   const norm=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
   const q=norm(state.addShop);
-  const list=(q?all.filter(x=>norm(x).includes(q)):all).slice(0,6);
+  const list=(q?shopFilterRank(state.addShop,all,x=>[x,...shopAliasesOf(x)]):all).slice(0,6);
   if(!list.length)return [];
   return list.map(x=>h("button",{className:"chip"+(state.addShop===x?" sel":""),"data-shop":x,
     onClick:()=>{state.addShop=x;const inp=document.querySelector('[data-fid="add-shop"]');if(inp)inp.value=x;buzz(6);recalcTxnUI()}},x));
@@ -4232,6 +4232,42 @@ function advMaybeAutoFocus(){
 
 // Bỏ dấu tiếng Việt để tìm "sieu thi" ra "Siêu thị".
 function advNorm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/đ/g,"d")}
+// ═══ So khớp tên shop "dễ tính": bỏ dấu, hoa-thường, khoảng trắng & ký tự đặc biệt, thứ tự từ, gõ sai 1–2 ký tự ═══
+// "hai yen" → "HaiYen"; "hong bang" → "ĐH Hồng Bàng"; "phamacity" → "Pharmacity"; "three oclock" → "Three O'clock"
+function shopKeyC(s){return advNorm(s).replace(/[^a-z0-9]/g,"")}
+function _lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){const c=[i];let mn=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<mn)mn=c[j]}if(mn>max)return max+1;p=c}return p[b.length]}
+// Điểm khớp (0 = không khớp). texts: tên + alias (+ tuỳ chọn lĩnh vực)
+function shopMatchScore(q,texts){
+  const qc=shopKeyC(q);if(!qc)return 0;
+  const qt=advNorm(q).split(/[^a-z0-9]+/).filter(Boolean);
+  let best=0;
+  for(const t of texts){if(!t)continue;
+    const tc=shopKeyC(t);if(!tc)continue;
+    if(tc===qc){best=Math.max(best,100);continue}
+    if(tc.startsWith(qc)){best=Math.max(best,90);continue}
+    if(tc.includes(qc)){best=Math.max(best,80);continue}
+    if(tc.length>=5&&qc.includes(tc)){best=Math.max(best,65);continue}   // gõ dài hơn tên kho: "nha thuoc long chau" ⊃ "Long Chau"
+    const words=advNorm(t).split(/[^a-z0-9]+/).filter(Boolean);
+    if(qt.length>1&&qt.every(w=>words.some(x=>x.startsWith(w))||tc.includes(w))){best=Math.max(best,70);continue}
+    // Các từ CHÍNH của tên shop (≥3 ký tự) đều có trong câu gõ: "dai hoc hong bang" ⊃ ĐH [Hồng Bàng]; "coopmart quan 7" ⊃ [Coop]
+    {const sig=words.filter(x=>x.length>=3);
+     if(sig.length&&sig.join("").length>=4&&sig.every(x=>qt.some(w=>w.startsWith(x)))){best=Math.max(best,50);continue}}
+    if(qc.length>=4){const tol=qc.length>=8?2:1;
+      if(_lev(qc,tc,tol)<=tol){best=Math.max(best,60);continue}
+      let hit=false;
+      for(let i=0;i<words.length&&!hit;i++){let acc="";for(let j=i;j<words.length&&acc.length<qc.length+tol;j++){acc+=words[j];
+        if(Math.abs(acc.length-qc.length)<=tol&&_lev(qc,acc,tol)<=tol){hit=true;break}}}
+      if(hit)best=Math.max(best,55);
+    }
+  }
+  return best;
+}
+function shopAliasesOf(n){try{const r=window.ctRef&&ctRef.shopByName?ctRef.shopByName(String(n)):null;return (r&&r.aliases)||[]}catch{return []}}
+// Lọc + xếp hạng danh sách theo điểm khớp; getTexts(item) → mảng chuỗi
+function shopFilterRank(q,list,getTexts){
+  return list.map(x=>({x,s:shopMatchScore(q,getTexts(x))})).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).map(o=>o.x);
+}
 
 function renderAdviceTab(){
   const w=h("div",null);
@@ -4658,16 +4694,34 @@ function advRenderShopList(el){
     return;
   }
   const selIds=state.selectedCardIds;
-  const filtered=SHOP_CARD_MAP.filter(s=>state.shopCatFilter==="all"||s.category===state.shopCatFilter)
-    .filter(s=>!q||advNorm(s.shop).includes(q)||advNorm(s.category).includes(q))
-    .map(s=>({...s,cardIds:s.cardIds.filter(id=>ALL_CARDS.some(c=>c.id===id))})).filter(s=>s.cardIds.length>0)
-    .sort((a,b)=>a.shop.localeCompare(b.shop,'vi'));
+  // Nguồn = shop gắn sẵn (SHOP_CARD_MAP) + kho shop trên cloud (ref_shops) — trước đây chỉ có bản gắn sẵn
+  const pool=[...SHOP_CARD_MAP.map(s=>({...s,aliases:s.aliases||[]}))];
+  try{
+    const seen=new Set(pool.map(s=>shopKeyC(s.shop)));
+    (window.ctRef&&ctRef.getShops?ctRef.getShops():[]).forEach(r=>{
+      if(!r||!r.name)return;
+      const k=shopKeyC(r.name);
+      const hit=pool.find(s=>shopKeyC(s.shop)===k||(r.aliases||[]).some(a=>shopKeyC(a)===shopKeyC(s.shop)));
+      if(hit){hit.aliases=[...new Set([...(hit.aliases||[]),r.name,...(r.aliases||[])])];if(!hit.mcc)hit.mcc=r.mcc;return}
+      if(seen.has(k))return;seen.add(k);
+      const cat=r.category||"Khác";
+      pool.push({shop:r.name,category:cat,mcc:r.mcc,aliases:r.aliases||[],
+        cardIds:ALL_CARDS.filter(c=>(c.cashbackCategories||[]).some(x=>x.category===cat)).map(c=>c.id)});
+    });
+  }catch{}
+  let filtered=pool.filter(s=>state.shopCatFilter==="all"||s.category===state.shopCatFilter)
+    .map(s=>({...s,cardIds:s.cardIds.filter(id=>ALL_CARDS.some(c=>c.id===id))})).filter(s=>s.cardIds.length>0);
+  if(q){
+    const byName=shopFilterRank(state.shopSearch.trim(),filtered,s=>[s.shop,...(s.aliases||[])]);
+    const byCat=filtered.filter(s=>!byName.includes(s)&&advNorm(s.category).includes(q));
+    filtered=[...byName,...byCat];
+  }else filtered.sort((a,b)=>a.shop.localeCompare(b.shop,'vi'));
   if(!filtered.length){el.appendChild(h("p",{className:"empty"},"// không tìm thấy shop"));return}
   const shown=filtered.slice(0,12);
   shown.forEach(s=>{
     const se=h("div",{className:"shop-card"},h("div",{className:"shop-head"},
       h("span",{className:"shop-icon"},CAT_ICONS[s.category]||"📦"),
-      h("div",null,h("div",{className:"shop-name"},s.shop),h("div",{className:"shop-cat"},s.category))));
+      h("div",null,h("div",{className:"shop-name"},s.shop),h("div",{className:"shop-cat"},s.category+(s.mcc?" · MCC "+s.mcc:"")))));
     // Một shop có thể map sang lĩnh vực khác nhau tuỳ thẻ (vd Shopee → "Online Shopee/Tiktok" của BIDV-1768).
     const catOf=cid=>(s.cardCats&&s.cardCats[cid])||s.category;
     // Thẻ còn cashback kỳ này trước (tỉ lệ cao trước, rồi còn nhiều trước), thẻ đã hết hạn mức xếp sau
@@ -5218,7 +5272,7 @@ function txaShopChips(){
   const all=shopsForCategory(state.addCategory);
   const norm=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
   const q=norm(state.addShop);
-  const list=(q?all.filter(x=>norm(x).includes(q)):all).slice(0,6);
+  const list=(q?shopFilterRank(state.addShop,all,x=>[x,...shopAliasesOf(x)]):all).slice(0,6);
   if(!list.length)return [];
   return list.map(x=>h("button",{className:"chip"+(state.addShop===x?" sel":""),"data-shop":x,
     onClick:()=>{state.addShop=x;const inp=document.querySelector('[data-fid="add-shop"]');if(inp)inp.value=x;buzz(6);txaRecalc()}},x));
@@ -6816,7 +6870,7 @@ function renderMccOut(out,q){
     // Không phân biệt dấu/hoa-thường, tìm cả trong tên gọi khác (aliases): "a chau" → "Nhà thuốc Á Châu"
     const nv=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/\s+/g," ").trim();
     const qn=nv(q);
-    const shops=allShops.filter(s=>nv(s.name).includes(qn)||(s.aliases||[]).some(a=>nv(a).includes(qn)));
+    const shops=shopFilterRank(q,allShops,s=>[s.name,...(s.aliases||[])]);
     if(!shops.length){out.appendChild(h("p",{className:"hint"},"Không tìm thấy shop khớp \""+q+"\"."));return}
     shops.slice(0,10).forEach(s=>{
       const rates=r.cardsForMcc(s.mcc);
@@ -7517,7 +7571,7 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
   function _refShopIdx(){
     if(_shopIdx)return _shopIdx;
     const m=new Map();
-    (refRead(REF_KEYS.shops)||[]).forEach(x=>{[x.name,...(x.aliases||[])].forEach(a=>{const k=_refNv(a);if(k&&!m.has(k))m.set(k,x)})});
+    (refRead(REF_KEYS.shops)||[]).forEach(x=>{[x.name,...(x.aliases||[])].forEach(a=>{const k=_refNv(a);if(k&&!m.has(k))m.set(k,x);const c="c:"+k.replace(/[^a-z0-9]/g,"");if(c.length>2&&!m.has(c))m.set(c,x)})});
     return _shopIdx=m;
   }
 
@@ -7682,7 +7736,7 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
     // Khớp tên/alias KHÔNG phân biệt dấu, hoa-thường, khoảng trắng thừa (gõ "a chau" vẫn ra MCC của "Nhà thuốc Á Châu"/"Á Châu")
     // Dùng bảng tra dựng sẵn (Map tên/alias đã chuẩn hoá → shop): trước đây MỖI lần gọi đều parse lại cả
     // kho shop từ localStorage + chuẩn hoá mọi tên → tính CB (gọi txMcc cho từng GD) chậm vài giây.
-    shopByName:(name)=>{const n=_refNv(name);if(!n)return undefined;return _refShopIdx().get(n)},
+    shopByName:(name)=>{const n=_refNv(name);if(!n)return undefined;const ix=_refShopIdx();return ix.get(n)||ix.get("c:"+n.replace(/[^a-z0-9]/g,""))},
     hasSession:()=>!!session,
     addShop:refAddShop,
     lastSync:()=>localStorage.getItem(REF_KEYS.last),
