@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612091649';</script>
+<script>window.CT_BUILD='v202612091657';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2808,60 +2808,64 @@ const GOLD_PRICE_RULES=[
 ];
 const GOLD_UNIT_CHI={"chỉ":1,"chi":1,"lượng":10,"luong":10,"cây":10,"cay":10,"gram":1/3.75,"g":1/3.75,"gr":1/3.75};
 let _goldBusy=false;
-// ═══ Biểu đồ giá trị tài sản Vàng: bắt đầu từ giá lúc mua (mỗi lô vào biểu đồ từ ngày mua), cập nhật theo lịch sử giá ═══
-// Giá trị tại ngày D = Σ (lô đã mua ≤ D) qty × giá của lô tại D (giá cập nhật gần nhất ≤ D, chưa có thì = giá mua).
+// ═══ Biểu đồ giá trị tài sản Vàng — TỪ NGÀY CÓ GIÁ CẬP NHẬT ĐẦU TIÊN trở đi (không vẽ lùi về ngày mua) ═══
+// Mỗi điểm = 1 ngày có giá (price_hist): Giá trị = Σ qty × giá lô ngày đó (đường zic zắc);
+// Vốn = Σ qty × giá mua của các lô đang giữ (đường thẳng, chỉ nhích lên khi mua thêm lô mới).
 function goldSeries(lots){
   const today=toLocalDateStr(new Date());
-  const L=lots.filter(a=>a.open_date&&+a.qty>0);
+  const L=lots.filter(a=>+a.qty>0);
   if(!L.length)return [];
-  const ds=new Set([today]);
-  L.forEach(a=>{ds.add(a.open_date);(a.price_hist||[]).forEach(x=>{if(x.d>=a.open_date)ds.add(x.d)})});
-  const dates=[...ds].filter(d=>d>=L.map(a=>a.open_date).sort()[0]).sort();
+  const ds=new Set();
+  L.forEach(a=>(a.price_hist||[]).forEach(x=>{if(x&&x.d)ds.add(x.d)}));
+  if(L.some(a=>a.current_price))ds.add(today);
+  const dates=[...ds].sort();
   const priceAt=(a,d)=>{
-    if(d===today&&a.current_price)return +a.current_price;
-    let p=+a.purchase_price||0;(a.price_hist||[]).forEach(x=>{if(x.d<=d&&x.d>=a.open_date)p=+x.p});return p;
+    let p=null;(a.price_hist||[]).forEach(x=>{if(x.d<=d)p=+x.p});
+    if(p==null)p=(d===today&&a.current_price)?+a.current_price:(+a.purchase_price||0);
+    return p;
   };
-  return dates.map(d=>{let v=0,c=0;L.forEach(a=>{if(a.open_date<=d){v+=a.qty*priceAt(a,d);c+=a.qty*(+a.purchase_price||0)}});return {d,v,c}});
+  return dates.map(d=>{let v=0,c=0;L.forEach(a=>{if(!a.open_date||a.open_date<=d){v+=a.qty*priceAt(a,d);c+=a.qty*(+a.purchase_price||0)}});return {d,v,c}});
 }
 function goldChartNode(lots){
   const S=goldSeries(lots);
   const box=h("div",{style:{flex:"1 1 auto",minWidth:"0",background:"var(--bg2)",borderRadius:"10px",padding:"6px 8px",display:"flex",flexDirection:"column"}});
-  if(S.length<2){box.appendChild(h("div",{className:"hint",style:{fontSize:"11px",margin:"auto"}},"Biểu đồ hiện sau khi có ngày mua & cập nhật giá"));return box}
-  const W=360,H=124,pl=2,pr=2,pt=6,pb=15;   // full bề ngang app
-  const t0=parseLocalDate(S[0].d).getTime(),t1=Math.max(parseLocalDate(S[S.length-1].d).getTime(),t0+864e5);
-  const vals=S.flatMap(s=>[s.v,s.c]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*0.08||mx*0.05||1;
-  const lo=mn-pad,hi=mx+pad;
-  const X=d=>pl+(parseLocalDate(d).getTime()-t0)/(t1-t0)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
-  // Đường bậc thang: giá trị/vốn giữ nguyên tới điểm kế tiếp
-  const path=k=>S.map((s,i)=>(i?`H${X(s.d).toFixed(1)}V${Y(s[k]).toFixed(1)}`:`M${X(s.d).toFixed(1)},${Y(s[k]).toFixed(1)}`)).join("");
-  const NS="http://www.w3.org/2000/svg",el=(t,a)=>{const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e};
-  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",style:"display:block;height:auto"});
-  const last=S[S.length-1],up=last.v>=last.c,col=up?"var(--green)":"var(--red)";   // col = màu lãi/lỗ
-  const VCOL="var(--accent)",CCOL="var(--text2)";                                     // giá trị xanh dương · vốn xám
-  // Điểm của đường bậc thang (để tô phần chênh lệch giữa Giá trị và Vốn)
-  const stepPts=k=>{const p=[];S.forEach((s,i)=>{const x=X(s.d);if(i)p.push([x,Y(S[i-1][k])]);p.push([x,Y(s[k])])});return p};
-  const vp=stepPts("v"),cp=stepPts("c");
-  // Tô từng đoạn: lời → xanh lá, lỗ → đỏ
-  for(let i=1;i<S.length;i++){
-    const x0=X(S[i-1].d),x1=X(S[i].d),v=S[i-1].v,c=S[i-1].c;if(Math.abs(v-c)<1)continue;
-    svg.appendChild(el("rect",{x:x0,y:Math.min(Y(v),Y(c)),width:Math.max(x1-x0,0.5),height:Math.abs(Y(v)-Y(c)),
-      fill:v>=c?"var(--green)":"var(--red)",opacity:".22"}));
-  }
-  const lastSeg=S[S.length-1];if(Math.abs(lastSeg.v-lastSeg.c)>=1){const xl=X(lastSeg.d);
-    svg.appendChild(el("rect",{x:xl-3,y:Math.min(Y(lastSeg.v),Y(lastSeg.c)),width:3,height:Math.abs(Y(lastSeg.v)-Y(lastSeg.c)),fill:col,opacity:".35"}))}
-  svg.appendChild(el("polyline",{points:cp.map(p=>p.join(",")).join(" "),fill:"none",stroke:CCOL,"stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
-  svg.appendChild(el("polyline",{points:vp.map(p=>p.join(",")).join(" "),fill:"none",stroke:VCOL,"stroke-width":"2.2","vector-effect":"non-scaling-stroke"}));
-  S.forEach((s,i)=>{if(i===S.length-1||lots.some(a=>a.open_date===s.d))svg.appendChild(el("circle",{cx:X(s.d),cy:Y(s.v),r:"2.4",fill:VCOL}))});
-  const fd=d=>d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(2,4);
-  const lt=el("text",{x:pl,y:H-1,"font-size":"10",fill:"var(--text3)"});lt.textContent=fd(S[0].d);svg.appendChild(lt);
-  const rt=el("text",{x:W-pr,y:H-1,"font-size":"10",fill:"var(--text3)","text-anchor":"end"});rt.textContent="Hôm nay";svg.appendChild(rt);
-  const pl_=last.v-last.c,pct=last.c?pl_/last.c*100:0;
+  if(!S.length){box.appendChild(h("div",{className:"hint",style:{fontSize:"11px",margin:"8px auto"}},"Bấm 🔄 Giá để bắt đầu vẽ biểu đồ (mỗi ngày 1 điểm)"));return box}
+  const last=S[S.length-1],pl_=last.v-last.c,pct=last.c?pl_/last.c*100:0;
+  const col=pl_>=0?"var(--green)":"var(--red)",VCOL="var(--accent)",CCOL="var(--text2)";
   box.appendChild(h("div",{style:{fontSize:"12px",fontWeight:800,color:col,whiteSpace:"nowrap",textAlign:"right"}},
     (pl_>=0?"+":"")+fmtK(pl_)+"₫ ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)"));
+  const W=360,H=124,pl=4,pr=4,pt=8,pb=15;
+  // Trục dọc ưu tiên theo GIÁ TRỊ để thấy rõ zic zắc; vốn ở quá xa (> 1,5 lần biên độ) thì ghim ở mép + nhãn
+  const vv=S.map(s=>s.v),vmn=Math.min(...vv),vmx=Math.max(...vv),span=Math.max(vmx-vmn,vmx*0.01);
+  const cmn=Math.min(...S.map(s=>s.c)),cmx=Math.max(...S.map(s=>s.c));
+  const costFar=cmn>vmx+span*1.5||cmx<vmn-span*1.5;
+  const mn=costFar?vmn:Math.min(vmn,cmn),mx=costFar?vmx:Math.max(vmx,cmx),pad=(mx-mn)*0.15||mx*0.01||1;
+  const lo=mn-pad,hi=mx+pad;
+  const n=S.length,X=i=>n===1?W/2:pl+i/(n-1)*(W-pl-pr);
+  const Y=v=>Math.max(pt-4,Math.min(H-pb,pt+(hi-v)/(hi-lo)*(H-pt-pb)));   // ngoài khung → ghim ở mép
+  const NS="http://www.w3.org/2000/svg",el=(t,a)=>{const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e};
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",style:"display:block;height:auto"});
+  // Vốn: đường thẳng (bậc lên nếu mua thêm), kéo hết chiều ngang
+  const cp=[];S.forEach((s,i)=>{const x=n===1?pl:X(i);if(i)cp.push([x,Y(S[i-1].c)]);cp.push([x,Y(s.c)])});if(n===1)cp.push([W-pr,Y(S[0].c)]);
+  // Vùng chênh lệch Giá trị ↔ Vốn: đỏ khi lỗ, xanh lá khi lời (từng đoạn)
+  for(let i=0;i<n-1;i++){
+    const x0=X(i),x1=X(i+1),v0=Y(S[i].v),v1=Y(S[i+1].v),c0=Y(S[i].c),c1=Y(S[i].c);
+    const up=(S[i].v+S[i+1].v)/2>=S[i].c;
+    svg.appendChild(el("polygon",{points:`${x0},${v0} ${x1},${v1} ${x1},${c1} ${x0},${c0}`,fill:up?"var(--green)":"var(--red)",opacity:".18"}));
+  }
+  svg.appendChild(el("polyline",{points:cp.map(p=>p.join(",")).join(" "),fill:"none",stroke:CCOL,"stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
+  if(n>1)svg.appendChild(el("polyline",{points:S.map((s,i)=>X(i)+","+Y(s.v)).join(" "),fill:"none",stroke:VCOL,"stroke-width":"2.2","stroke-linejoin":"round","vector-effect":"non-scaling-stroke"}));
+  S.forEach((s,i)=>svg.appendChild(el("circle",{cx:X(i),cy:Y(s.v),r:n>40?"1.6":"2.6",fill:VCOL})));
+  if(costFar){const above=cmn>vmx,cl=el("text",{x:pl+2,y:above?pt+8:H-pb-3,"font-size":"10",fill:CCOL});
+    cl.textContent="Vốn "+fmtK(last.c)+(above?" ↑":" ↓");svg.appendChild(cl);}
+  const fd=d=>d.slice(8,10)+"/"+d.slice(5,7);
+  const lt=el("text",{x:pl,y:H-1,"font-size":"10",fill:"var(--text3)"});lt.textContent=fd(S[0].d);svg.appendChild(lt);
+  if(n>1){const rt=el("text",{x:W-pr,y:H-1,"font-size":"10",fill:"var(--text3)","text-anchor":"end"});rt.textContent=fd(last.d);svg.appendChild(rt);}
   box.appendChild(svg);
   box.appendChild(h("div",{style:{fontSize:"11px",color:"var(--text3)",display:"flex",gap:"12px",flexWrap:"wrap",marginTop:"2px"}},
-    h("span",{style:{color:"var(--accent)",fontWeight:700}},"━ Giá trị"),h("span",{style:{color:"var(--text2)"}},"┅ Vốn"),
-    h("span",{style:{color:"var(--red)"}},"■ đang lỗ"),h("span",{style:{color:"var(--green)"}},"■ đang lời")));
+    h("span",{style:{color:VCOL,fontWeight:700}},"━ Giá trị"),h("span",{style:{color:CCOL}},"┅ Vốn"),
+    h("span",{style:{color:"var(--red)"}},"■ lỗ"),h("span",{style:{color:"var(--green)"}},"■ lời"),
+    n<3?h("span",null,"· mỗi ngày cập nhật thêm 1 điểm"):null));
   return box;
 }
 async function updateGoldPrices(){
