@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612091510';</script>
+<script>window.CT_BUILD='v202612091626';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2766,6 +2766,13 @@ function renderAssetsTab(){
   const subVND=filt.reduce((s,a)=>s+assetCurrentValueVND(a),0);
   w.appendChild(h("div",{className:"ev-section"},
     ASSET_TYPE_ICON[sub]+" "+ASSET_TYPE_LABEL[sub]+" — "+fmt(subVND)+NBSP+"₫"));
+  if(sub==="gold"&&filt.length){
+    const last=filt.map(a=>a.price_updated_at).filter(Boolean).sort().pop();
+    w.appendChild(h("div",{style:{display:"flex",gap:"8px",alignItems:"center",padding:"0 12px 8px",flexWrap:"wrap"}},
+      h("button",{className:"chip",style:{minHeight:"40px",fontWeight:700},disabled:!!_goldBusy,onClick:()=>updateGoldPrices()},
+        _goldBusy?"⏳ Đang lấy giá…":"🔄 Cập nhật giá vàng"),
+      h("span",{className:"hint",style:{fontSize:"12px"}},last?("Cập nhật giá lúc "+last):"Nguồn: PNJ & Bảo Tín Mạnh Hải (giá mua vào)")));
+  }
   if(!filt.length){
     w.appendChild(h("p",{className:"hint",style:{padding:"12px"}},
       "// chưa có "+ASSET_TYPE_LABEL[sub].toLowerCase()+" nào — bấm nút bên dưới để thêm"));
@@ -2781,6 +2788,51 @@ function renderAssetsTab(){
     onClick:()=>bulkImportAssets(sub)},"📋 Dán");
   w.appendChild(h("div",{style:{padding:"0 12px 20px",display:"flex",gap:"8px"}},addBtn,importBtn));
   return w;
+}
+
+// ═══ Cập nhật giá vàng từ Bảo Tín Mạnh Hải (qua hàm Supabase fetch_gold_price) ═══
+// Quy tắc theo nhà cung cấp (so khớp không dấu): factor × giá MUA VÀO Kim Gia Bảo 24K (đồng/chỉ).
+// src = khoá giá do fetch_gold_price trả về: btmh_kgb24 (BTMH Kim Gia Bảo 24K) · pnj_nhan9999 (PNJ nhẫn trơn 999.9)
+//       · pnj_nl9999 (PNJ vàng nguyên liệu mua ngoài 99.99) · pnj_sjc (SJC theo PNJ). Tất cả là giá MUA VÀO, đồng/chỉ.
+const GOLD_PRICE_RULES=[
+  {match:/pnj/,src:"pnj_nhan9999",factor:1,label:"giá mua PNJ Nhẫn trơn 999.9"},
+  {match:/kim\s*tuc/,src:"pnj_nl9999",factor:1,label:"giá mua PNJ vàng nguyên liệu mua ngoài 99.99"},
+  {match:/manh\s*hai|btmh|bao\s*tin/,src:"btmh_kgb24",factor:1,label:"giá mua BTMH Kim Gia Bảo 24K"}
+];
+const GOLD_UNIT_CHI={"chỉ":1,"chi":1,"lượng":10,"luong":10,"cây":10,"cay":10,"gram":1/3.75,"g":1/3.75,"gr":1/3.75};
+let _goldBusy=false;
+async function updateGoldPrices(){
+  const c=window.ctSync&&ctSync.client?ctSync.client():null;
+  if(!c){showToast("Cần đăng nhập cloud để lấy giá vàng");return}
+  _goldBusy=true;render();
+  try{
+    const r=await c.rpc("fetch_gold_price");
+    if(r.error)throw r.error;
+    const d=r.data||{};
+    if(!d.ok)throw new Error(d.err||(d.errors||[]).join("; ")||"không đọc được giá");
+    const prices=d.prices||(d.buy?{btmh_kgb24:{buy:d.buy,updated:d.updated,label:"BTMH Kim Gia Bảo 24K"}}:{});
+    const fmtStamp=u=>u?String(u).slice(0,16).replace(/^(\d{4})-(\d{2})-(\d{2})/,"$3/$2/$1"):toLocalDateStr(new Date());
+    let n=0;const skipped=[],used=new Set();
+    state.assets=(state.assets||[]).map(a=>{
+      if(a.type!=="gold")return a;
+      const prov=advNorm(a.provider||a.name||"");
+      const rule=GOLD_PRICE_RULES.find(x=>x.match.test(prov));
+      if(!rule){skipped.push(a.provider||a.name);return a}
+      const p=prices[rule.src];const buy=p&&+p.buy;
+      if(!(buy>1e6)){skipped.push((a.provider||a.name)+" (thiếu giá "+rule.src+")");return a}
+      const perUnit=GOLD_UNIT_CHI[advNorm(a.unit||"chỉ").trim()]??GOLD_UNIT_CHI[String(a.unit||"chỉ").toLowerCase()];
+      if(perUnit==null){skipped.push((a.provider||a.name)+" (đơn vị "+a.unit+")");return a}
+      n++;used.add(rule.src);
+      return {...a,current_price:Math.round(buy*rule.factor*perUnit/1000)*1000,price_updated_at:fmtStamp(p.updated),price_rule:rule.label};
+    });
+    persist();
+    try{const dirty=new Set(JSON.parse(localStorage.getItem("ct7-sync-dirty")||"[]"));dirty.add("ct7-assets");
+      localStorage.setItem("ct7-sync-dirty",JSON.stringify([...dirty]));if(window.schedulePushSync)schedulePushSync()}catch{}
+    const srcTxt=[...used].map(k=>(prices[k].label||k)+" "+fmtK(prices[k].buy)+"/chỉ").join(" · ");
+    showToast(`✓ ${srcTxt} — cập nhật ${n} khoản`+(skipped.length?` · bỏ qua: ${[...new Set(skipped)].join(", ")}`:"")
+      +((d.errors||[]).length?" · ⚠ "+d.errors.join("; "):""));
+  }catch(e){showToast("Lỗi lấy giá vàng: "+(e&&e.message||e))}
+  finally{_goldBusy=false;render()}
 }
 
 // Bulk import assets từ JSON array — hỗ trợ savings/fund/gold
