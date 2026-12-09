@@ -2764,14 +2764,21 @@ function renderAssetsTab(){
   const sub=state.assetSubTab||"savings";
   const filt=assets.filter(a=>a.type===sub);
   const subVND=filt.reduce((s,a)=>s+assetCurrentValueVND(a),0);
-  w.appendChild(h("div",{className:"ev-section"},
-    ASSET_TYPE_ICON[sub]+" "+ASSET_TYPE_LABEL[sub]+" — "+fmt(subVND)+NBSP+"₫"));
+  const secTitle=ASSET_TYPE_ICON[sub]+" "+ASSET_TYPE_LABEL[sub]+" — "+fmt(subVND)+NBSP+"₫";
   if(sub==="gold"&&filt.length){
+    // Hàng tiêu đề: "Vàng — xxx ₫" bên trái · nút cập nhật giá + thời điểm giá (gọn) bên phải
     const last=filt.map(a=>a.price_updated_at).filter(Boolean).sort().pop();
-    w.appendChild(h("div",{style:{display:"flex",gap:"8px",alignItems:"center",padding:"0 12px 8px",flexWrap:"wrap"}},
-      h("button",{className:"chip",style:{minHeight:"40px",fontWeight:700},disabled:!!_goldBusy,onClick:()=>updateGoldPrices()},
-        _goldBusy?"⏳ Đang lấy giá…":"🔄 Cập nhật giá vàng"),
-      h("span",{className:"hint",style:{fontSize:"12px"}},last?("Cập nhật giá lúc "+last):"Nguồn: PNJ & Bảo Tín Mạnh Hải (giá mua vào)")));
+    const lastShort=last?String(last).replace(/^(\d{2}\/\d{2})\/\d{4}/,"$1"):"";   // "09/12/2026 14:56" → "09/12 14:56"
+    w.appendChild(h("div",{className:"ev-section",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
+      h("span",{style:{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},secTitle),
+      h("span",{style:{display:"flex",alignItems:"center",gap:"6px",flex:"0 0 auto"}},
+        lastShort?h("span",{className:"hint",style:{fontSize:"11px",whiteSpace:"nowrap"}},lastShort):null,
+        h("button",{className:"chip",title:"Cập nhật giá vàng (PNJ & BTMH, giá mua vào)",
+          style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_goldBusy,onClick:()=>updateGoldPrices()},
+          _goldBusy?"⏳":"🔄 Giá"))));
+    w.appendChild(h("div",{style:{padding:"0 12px 10px"}},goldChartNode(filt)));
+  }else{
+    w.appendChild(h("div",{className:"ev-section"},secTitle));
   }
   if(!filt.length){
     w.appendChild(h("p",{className:"hint",style:{padding:"12px"}},
@@ -2801,6 +2808,50 @@ const GOLD_PRICE_RULES=[
 ];
 const GOLD_UNIT_CHI={"chỉ":1,"chi":1,"lượng":10,"luong":10,"cây":10,"cay":10,"gram":1/3.75,"g":1/3.75,"gr":1/3.75};
 let _goldBusy=false;
+// ═══ Biểu đồ giá trị tài sản Vàng: bắt đầu từ giá lúc mua (mỗi lô vào biểu đồ từ ngày mua), cập nhật theo lịch sử giá ═══
+// Giá trị tại ngày D = Σ (lô đã mua ≤ D) qty × giá của lô tại D (giá cập nhật gần nhất ≤ D, chưa có thì = giá mua).
+function goldSeries(lots){
+  const today=toLocalDateStr(new Date());
+  const L=lots.filter(a=>a.open_date&&+a.qty>0);
+  if(!L.length)return [];
+  const ds=new Set([today]);
+  L.forEach(a=>{ds.add(a.open_date);(a.price_hist||[]).forEach(x=>{if(x.d>=a.open_date)ds.add(x.d)})});
+  const dates=[...ds].filter(d=>d>=L.map(a=>a.open_date).sort()[0]).sort();
+  const priceAt=(a,d)=>{
+    if(d===today&&a.current_price)return +a.current_price;
+    let p=+a.purchase_price||0;(a.price_hist||[]).forEach(x=>{if(x.d<=d&&x.d>=a.open_date)p=+x.p});return p;
+  };
+  return dates.map(d=>{let v=0,c=0;L.forEach(a=>{if(a.open_date<=d){v+=a.qty*priceAt(a,d);c+=a.qty*(+a.purchase_price||0)}});return {d,v,c}});
+}
+function goldChartNode(lots){
+  const S=goldSeries(lots);
+  const box=h("div",{style:{flex:"1 1 auto",minWidth:"0",background:"var(--bg2)",borderRadius:"10px",padding:"6px 8px",display:"flex",flexDirection:"column"}});
+  if(S.length<2){box.appendChild(h("div",{className:"hint",style:{fontSize:"11px",margin:"auto"}},"Biểu đồ hiện sau khi có ngày mua & cập nhật giá"));return box}
+  const W=360,H=124,pl=2,pr=2,pt=6,pb=15;   // full bề ngang app
+  const t0=parseLocalDate(S[0].d).getTime(),t1=Math.max(parseLocalDate(S[S.length-1].d).getTime(),t0+864e5);
+  const vals=S.flatMap(s=>[s.v,s.c]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*0.08||mx*0.05||1;
+  const lo=mn-pad,hi=mx+pad;
+  const X=d=>pl+(parseLocalDate(d).getTime()-t0)/(t1-t0)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+  // Đường bậc thang: giá trị/vốn giữ nguyên tới điểm kế tiếp
+  const path=k=>S.map((s,i)=>(i?`H${X(s.d).toFixed(1)}V${Y(s[k]).toFixed(1)}`:`M${X(s.d).toFixed(1)},${Y(s[k]).toFixed(1)}`)).join("");
+  const NS="http://www.w3.org/2000/svg",el=(t,a)=>{const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e};
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",style:"display:block;height:auto"});
+  const last=S[S.length-1],up=last.v>=last.c,col=up?"var(--green)":"var(--warn)";
+  svg.appendChild(el("path",{d:path("v")+`V${H-pb}H${X(S[0].d).toFixed(1)}Z`,fill:col,opacity:".12"}));
+  svg.appendChild(el("path",{d:path("c"),fill:"none",stroke:"var(--text2)","stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
+  svg.appendChild(el("path",{d:path("v"),fill:"none",stroke:col,"stroke-width":"2","vector-effect":"non-scaling-stroke"}));
+  S.forEach((s,i)=>{if(i===S.length-1||lots.some(a=>a.open_date===s.d))svg.appendChild(el("circle",{cx:X(s.d),cy:Y(s.v),r:"2.2",fill:col}))});
+  const fd=d=>d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(2,4);
+  const lt=el("text",{x:pl,y:H-1,"font-size":"10",fill:"var(--text3)"});lt.textContent=fd(S[0].d);svg.appendChild(lt);
+  const rt=el("text",{x:W-pr,y:H-1,"font-size":"10",fill:"var(--text3)","text-anchor":"end"});rt.textContent="Hôm nay";svg.appendChild(rt);
+  const pl_=last.v-last.c,pct=last.c?pl_/last.c*100:0;
+  box.appendChild(h("div",{style:{fontSize:"12px",fontWeight:800,color:col,whiteSpace:"nowrap",textAlign:"right"}},
+    (pl_>=0?"+":"")+fmtK(pl_)+"₫ ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)"));
+  box.appendChild(svg);
+  box.appendChild(h("div",{style:{fontSize:"10px",color:"var(--text3)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}},
+    h("span",{style:{color:col,fontWeight:700}},"━ Giá trị"),"  ",h("span",{style:{color:"var(--text2)"}},"┅ Vốn")));
+  return box;
+}
 async function updateGoldPrices(){
   const c=window.ctSync&&ctSync.client?ctSync.client():null;
   if(!c){showToast("Cần đăng nhập cloud để lấy giá vàng");return}
@@ -2823,7 +2874,10 @@ async function updateGoldPrices(){
       const perUnit=GOLD_UNIT_CHI[advNorm(a.unit||"chỉ").trim()]??GOLD_UNIT_CHI[String(a.unit||"chỉ").toLowerCase()];
       if(perUnit==null){skipped.push((a.provider||a.name)+" (đơn vị "+a.unit+")");return a}
       n++;used.add(rule.src);
-      return {...a,current_price:Math.round(buy*rule.factor*perUnit/1000)*1000,price_updated_at:fmtStamp(p.updated),price_rule:rule.label};
+      const np=Math.round(buy*rule.factor*perUnit/1000)*1000,today=toLocalDateStr(new Date());
+      // Lịch sử giá theo ngày (1 điểm/ngày, giữ ~2 năm) — dùng cho biểu đồ tài sản Vàng
+      const hist=(a.price_hist||[]).filter(x=>x.d!==today).concat({d:today,p:np}).slice(-730);
+      return {...a,current_price:np,price_updated_at:fmtStamp(p.updated),price_rule:rule.label,price_hist:hist};
     });
     persist();
     try{const dirty=new Set(JSON.parse(localStorage.getItem("ct7-sync-dirty")||"[]"));dirty.add("ct7-assets");
