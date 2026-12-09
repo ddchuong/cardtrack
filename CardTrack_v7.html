@@ -2769,8 +2769,14 @@ function renderAssetsTab(){
     // Hàng tiêu đề: "Vàng — xxx ₫" bên trái · nút cập nhật giá + thời điểm giá (gọn) bên phải
     const last=filt.map(a=>a.price_updated_at).filter(Boolean).sort().pop();
     const lastShort=last?String(last).replace(/^(\d{2}\/\d{2})\/\d{4}\s*/,"$1"+NBSP+"·"+NBSP):"";   // "09/12/2026 14:56" → "09/12 · 14:56"
+    const subCost=filt.reduce((s,a)=>s+assetPurchaseCostVND(a),0),subPl=subVND-subCost;
     w.appendChild(h("div",{className:"ev-section",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
-      h("span",{style:{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},secTitle),
+      h("span",{style:{minWidth:0,display:"flex",flexDirection:"column",lineHeight:"1.3"}},
+        h("span",null,ASSET_TYPE_ICON[sub]+" Vàng"),
+        h("span",{style:{fontSize:"12px",whiteSpace:"nowrap"}},
+          h("span",{style:{color:"var(--text3)",fontWeight:600}},"Gốc "+fmtK(subCost)),
+          h("span",{style:{color:"var(--text3)"}}," → "),
+          h("span",{style:{color:subPl>=0?"var(--green)":"var(--red)",fontWeight:800}},"HT "+fmtK(subVND)))),
       h("span",{style:{display:"flex",alignItems:"center",gap:"6px",flex:"0 0 auto"}},
         lastShort?h("span",{className:"hint",style:{fontSize:"11px",whiteSpace:"nowrap"}},lastShort):null,
         h("button",{className:"chip",title:"Cập nhật giá vàng (PNJ & BTMH, giá mua vào)",
