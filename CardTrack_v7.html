@@ -2768,7 +2768,7 @@ function renderAssetsTab(){
   if(sub==="gold"&&filt.length){
     // Hàng tiêu đề: "Vàng — xxx ₫" bên trái · nút cập nhật giá + thời điểm giá (gọn) bên phải
     const last=filt.map(a=>a.price_updated_at).filter(Boolean).sort().pop();
-    const lastShort=last?String(last).replace(/^(\d{2}\/\d{2})\/\d{4}/,"$1"):"";   // "09/12/2026 14:56" → "09/12 14:56"
+    const lastShort=last?String(last).replace(/^(\d{2}\/\d{2})\/\d{4}\s*/,"$1"+NBSP+"·"+NBSP):"";   // "09/12/2026 14:56" → "09/12 · 14:56"
     w.appendChild(h("div",{className:"ev-section",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
       h("span",{style:{minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},secTitle),
       h("span",{style:{display:"flex",alignItems:"center",gap:"6px",flex:"0 0 auto"}},
