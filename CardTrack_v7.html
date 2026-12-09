@@ -2836,11 +2836,22 @@ function goldChartNode(lots){
   const path=k=>S.map((s,i)=>(i?`H${X(s.d).toFixed(1)}V${Y(s[k]).toFixed(1)}`:`M${X(s.d).toFixed(1)},${Y(s[k]).toFixed(1)}`)).join("");
   const NS="http://www.w3.org/2000/svg",el=(t,a)=>{const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e};
   const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",style:"display:block;height:auto"});
-  const last=S[S.length-1],up=last.v>=last.c,col=up?"var(--green)":"var(--warn)";
-  svg.appendChild(el("path",{d:path("v")+`V${H-pb}H${X(S[0].d).toFixed(1)}Z`,fill:col,opacity:".12"}));
-  svg.appendChild(el("path",{d:path("c"),fill:"none",stroke:"var(--text2)","stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
-  svg.appendChild(el("path",{d:path("v"),fill:"none",stroke:col,"stroke-width":"2","vector-effect":"non-scaling-stroke"}));
-  S.forEach((s,i)=>{if(i===S.length-1||lots.some(a=>a.open_date===s.d))svg.appendChild(el("circle",{cx:X(s.d),cy:Y(s.v),r:"2.2",fill:col}))});
+  const last=S[S.length-1],up=last.v>=last.c,col=up?"var(--green)":"var(--red)";   // col = màu lãi/lỗ
+  const VCOL="var(--accent)",CCOL="var(--text2)";                                     // giá trị xanh dương · vốn xám
+  // Điểm của đường bậc thang (để tô phần chênh lệch giữa Giá trị và Vốn)
+  const stepPts=k=>{const p=[];S.forEach((s,i)=>{const x=X(s.d);if(i)p.push([x,Y(S[i-1][k])]);p.push([x,Y(s[k])])});return p};
+  const vp=stepPts("v"),cp=stepPts("c");
+  // Tô từng đoạn: lời → xanh lá, lỗ → đỏ
+  for(let i=1;i<S.length;i++){
+    const x0=X(S[i-1].d),x1=X(S[i].d),v=S[i-1].v,c=S[i-1].c;if(Math.abs(v-c)<1)continue;
+    svg.appendChild(el("rect",{x:x0,y:Math.min(Y(v),Y(c)),width:Math.max(x1-x0,0.5),height:Math.abs(Y(v)-Y(c)),
+      fill:v>=c?"var(--green)":"var(--red)",opacity:".22"}));
+  }
+  const lastSeg=S[S.length-1];if(Math.abs(lastSeg.v-lastSeg.c)>=1){const xl=X(lastSeg.d);
+    svg.appendChild(el("rect",{x:xl-3,y:Math.min(Y(lastSeg.v),Y(lastSeg.c)),width:3,height:Math.abs(Y(lastSeg.v)-Y(lastSeg.c)),fill:col,opacity:".35"}))}
+  svg.appendChild(el("polyline",{points:cp.map(p=>p.join(",")).join(" "),fill:"none",stroke:CCOL,"stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
+  svg.appendChild(el("polyline",{points:vp.map(p=>p.join(",")).join(" "),fill:"none",stroke:VCOL,"stroke-width":"2.2","vector-effect":"non-scaling-stroke"}));
+  S.forEach((s,i)=>{if(i===S.length-1||lots.some(a=>a.open_date===s.d))svg.appendChild(el("circle",{cx:X(s.d),cy:Y(s.v),r:"2.4",fill:VCOL}))});
   const fd=d=>d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(2,4);
   const lt=el("text",{x:pl,y:H-1,"font-size":"10",fill:"var(--text3)"});lt.textContent=fd(S[0].d);svg.appendChild(lt);
   const rt=el("text",{x:W-pr,y:H-1,"font-size":"10",fill:"var(--text3)","text-anchor":"end"});rt.textContent="Hôm nay";svg.appendChild(rt);
@@ -2848,8 +2859,9 @@ function goldChartNode(lots){
   box.appendChild(h("div",{style:{fontSize:"12px",fontWeight:800,color:col,whiteSpace:"nowrap",textAlign:"right"}},
     (pl_>=0?"+":"")+fmtK(pl_)+"₫ ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)"));
   box.appendChild(svg);
-  box.appendChild(h("div",{style:{fontSize:"10px",color:"var(--text3)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}},
-    h("span",{style:{color:col,fontWeight:700}},"━ Giá trị"),"  ",h("span",{style:{color:"var(--text2)"}},"┅ Vốn")));
+  box.appendChild(h("div",{style:{fontSize:"11px",color:"var(--text3)",display:"flex",gap:"12px",flexWrap:"wrap",marginTop:"2px"}},
+    h("span",{style:{color:"var(--accent)",fontWeight:700}},"━ Giá trị"),h("span",{style:{color:"var(--text2)"}},"┅ Vốn"),
+    h("span",{style:{color:"var(--red)"}},"■ đang lỗ"),h("span",{style:{color:"var(--green)"}},"■ đang lời")));
   return box;
 }
 async function updateGoldPrices(){
@@ -2969,8 +2981,9 @@ function renderAssetRow(a){
 
   const pl=cur-cost;
   const pct=cost>0?(pl/cost*100):0;
-  const plColor=pl>0?"var(--green)":(pl<0?"var(--warn)":"var(--text2)");
-  const pctStr=hasPct?" ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)":"";
+  const plColor=pl>0?"var(--green)":(pl<0?"var(--red)":"var(--text2)");
+  // "Gốc" màu xám trung tính; chỉ phần % lãi/lỗ có màu (xanh lá = lời, đỏ = lỗ)
+  const pctStr=hasPct?h("span",{style:{color:plColor,fontWeight:700}}," ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)"):"";
 
   return h("div",{className:"ev-card",style:{cursor:"pointer",display:"flex",alignItems:"center",gap:"10px",padding:"12px",marginBottom:"8px",background:"var(--card-bg)",borderRadius:"10px",border:"1px solid var(--line)"},
     onClick:()=>{buzz(6);setState({assetDetailId:a.id})}},
@@ -2981,7 +2994,7 @@ function renderAssetRow(a){
       extraLine?h("div",{style:{fontSize:"12px",color:"var(--text3)",marginTop:"2px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},extraLine):null),
     h("div",{style:{textAlign:"right",flexShrink:0,minWidth:"120px"}},
       h("div",{style:{fontSize:"14px",fontWeight:"800",color:"var(--text)",fontFamily:"var(--font-mono)",whiteSpace:"nowrap"}},"HT "+money(cur)),
-      h("div",{style:{fontSize:"12px",color:plColor,marginTop:"2px",fontFamily:"var(--font-mono)",whiteSpace:"nowrap",fontWeight:"600"}},"Gốc "+money(cost)+pctStr)));
+      h("div",{style:{fontSize:"12px",color:"var(--text3)",marginTop:"2px",fontFamily:"var(--font-mono)",whiteSpace:"nowrap",fontWeight:"600"}},"Gốc "+money(cost),pctStr)));
 }
 
 function renderAssetForm(item,type){
