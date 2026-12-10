@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612101054';</script>
+<script>window.CT_BUILD='v202612101116';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2840,30 +2840,38 @@ function goldChartNode(lots){
   const col=pl_>=0?"var(--green)":"var(--red)",VCOL="var(--accent)",CCOL="var(--text2)";
   box.appendChild(h("div",{style:{fontSize:"12px",fontWeight:800,color:col,whiteSpace:"nowrap",textAlign:"right"}},
     (pl_>=0?"+":"")+fmtK(pl_)+"₫ ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)"));
-  const W=360,H=124,pl=4,pr=4,pt=8,pb=15;
-  // Trục dọc ưu tiên theo GIÁ TRỊ để thấy rõ zic zắc; vốn ở quá xa (> 1,5 lần biên độ) thì ghim ở mép + nhãn
-  const vv=S.map(s=>s.v),vmn=Math.min(...vv),vmx=Math.max(...vv),span=Math.max(vmx-vmn,vmx*0.01);
+  const W=360,H=130,pl=4,pr=46,pt=10,pb=16;   // pr: chừa chỗ cho nhãn trục dọc bên phải
+  // Trục dọc: theo GIÁ TRỊ, biên độ tối thiểu ±3% quanh giá trị (để chênh vài trăm nghìn không bị phóng đại cả khung).
+  // Vốn nằm trong khung thì vẽ; nằm ngoài thì KHÔNG vẽ sát mép (dễ hiểu nhầm) — chỉ ghi nhãn "Vốn … ↑/↓ (ngoài khung)".
+  const vv=S.map(s=>s.v),vmn=Math.min(...vv),vmx=Math.max(...vv),mid=(vmn+vmx)/2;
+  const half=Math.max((vmx-vmn)/2*1.25,mid*0.03);
+  let lo=mid-half,hi=mid+half;
   const cmn=Math.min(...S.map(s=>s.c)),cmx=Math.max(...S.map(s=>s.c));
-  const costFar=cmn>vmx+span*1.5||cmx<vmn-span*1.5;
-  const mn=costFar?vmn:Math.min(vmn,cmn),mx=costFar?vmx:Math.max(vmx,cmx),pad=(mx-mn)*0.15||mx*0.01||1;
-  const lo=mn-pad,hi=mx+pad;
-  const n=S.length,X=i=>n===1?W/2:pl+i/(n-1)*(W-pl-pr);
-  const Y=v=>Math.max(pt-4,Math.min(H-pb,pt+(hi-v)/(hi-lo)*(H-pt-pb)));   // ngoài khung → ghim ở mép
+  const costNear=cmn>=lo-half*0.6&&cmx<=hi+half*0.6;      // vốn gần → mở rộng khung để vẽ luôn
+  if(costNear){lo=Math.min(lo,cmn-half*0.15);hi=Math.max(hi,cmx+half*0.15)}
+  const costIn=c=>c>=lo&&c<=hi;
+  const n=S.length,X=i=>n===1?(W-pr)/2:pl+i/(n-1)*(W-pl-pr);
+  const Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
   const NS="http://www.w3.org/2000/svg",el=(t,a)=>{const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));return e};
   const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",style:"display:block;height:auto"});
-  // Vốn: đường thẳng (bậc lên nếu mua thêm), kéo hết chiều ngang
-  const cp=[];S.forEach((s,i)=>{const x=n===1?pl:X(i);if(i)cp.push([x,Y(S[i-1].c)]);cp.push([x,Y(s.c)])});if(n===1)cp.push([W-pr,Y(S[0].c)]);
-  // Vùng chênh lệch Giá trị ↔ Vốn: đỏ khi lỗ, xanh lá khi lời (từng đoạn)
-  for(let i=0;i<n-1;i++){
-    const x0=X(i),x1=X(i+1),v0=Y(S[i].v),v1=Y(S[i+1].v),c0=Y(S[i].c),c1=Y(S[i].c);
-    const up=(S[i].v+S[i+1].v)/2>=S[i].c;
-    svg.appendChild(el("polygon",{points:`${x0},${v0} ${x1},${v1} ${x1},${c1} ${x0},${c0}`,fill:up?"var(--green)":"var(--red)",opacity:".18"}));
+  // Lưới + giá trị trục dọc (trên / giữa / dưới)
+  [hi,(hi+lo)/2,lo].forEach(v=>{const y=Y(v);
+    svg.appendChild(el("line",{x1:pl,x2:W-pr,y1:y,y2:y,stroke:"var(--border2)","stroke-width":"1",opacity:".6","vector-effect":"non-scaling-stroke"}));
+    const t=el("text",{x:W-pr+4,y:y+3.5,"font-size":"10",fill:"var(--text3)"});t.textContent=fmtK(v);svg.appendChild(t)});
+  // Vốn: chỉ vẽ phần nằm trong khung
+  if(S.every(s=>costIn(s.c))){
+    const cp=[];S.forEach((s,i)=>{const x=n===1?pl:X(i);if(i)cp.push([x,Y(S[i-1].c)]);cp.push([x,Y(s.c)])});if(n===1)cp.push([W-pr,Y(S[0].c)]);
+    for(let i=0;i<n-1;i++){
+      const x0=X(i),x1=X(i+1),v0=Y(S[i].v),v1=Y(S[i+1].v),c0=Y(S[i].c);
+      svg.appendChild(el("polygon",{points:`${x0},${v0} ${x1},${v1} ${x1},${c0} ${x0},${c0}`,fill:(S[i].v+S[i+1].v)/2>=S[i].c?"var(--green)":"var(--red)",opacity:".18"}));
+    }
+    svg.appendChild(el("polyline",{points:cp.map(p=>p.join(",")).join(" "),fill:"none",stroke:CCOL,"stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
+  }else{
+    const above=cmn>hi,cl=el("text",{x:pl+2,y:above?pt+1:H-pb-4,"font-size":"10",fill:CCOL});
+    cl.textContent="Vốn "+fmtK(last.c)+(above?" ↑ (cao hơn khung)":" ↓ (thấp hơn khung)");svg.appendChild(cl);
   }
-  svg.appendChild(el("polyline",{points:cp.map(p=>p.join(",")).join(" "),fill:"none",stroke:CCOL,"stroke-width":"1.4","stroke-dasharray":"4 3","vector-effect":"non-scaling-stroke"}));
   if(n>1)svg.appendChild(el("polyline",{points:S.map((s,i)=>X(i)+","+Y(s.v)).join(" "),fill:"none",stroke:VCOL,"stroke-width":"2.2","stroke-linejoin":"round","vector-effect":"non-scaling-stroke"}));
   S.forEach((s,i)=>svg.appendChild(el("circle",{cx:X(i),cy:Y(s.v),r:n>40?"1.6":"2.6",fill:VCOL})));
-  if(costFar){const above=cmn>vmx,cl=el("text",{x:pl+2,y:above?pt+8:H-pb-3,"font-size":"10",fill:CCOL});
-    cl.textContent="Vốn "+fmtK(last.c)+(above?" ↑":" ↓");svg.appendChild(cl);}
   const fd=d=>d.slice(8,10)+"/"+d.slice(5,7);
   const lt=el("text",{x:pl,y:H-1,"font-size":"10",fill:"var(--text3)"});lt.textContent=fd(S[0].d);svg.appendChild(lt);
   if(n>1){const rt=el("text",{x:W-pr,y:H-1,"font-size":"10",fill:"var(--text3)","text-anchor":"end"});rt.textContent=fd(last.d);svg.appendChild(rt);}
@@ -3186,7 +3194,7 @@ function render(){
     case"txns":content.appendChild(renderTxnTab());break;
     case"alerts":{const pc=state.ptnCardId?ALL_CARDS.find(c=>c.id===state.ptnCardId):null;if(state.ptnCardId&&!pc)state.ptnCardId=null;content.appendChild(pc?renderPTNDetail(pc):renderAlertsTab());break;}
     case"assets":content.appendChild(renderAssetsTab());break;
-    case"docs":content.appendChild(renderDocsTab());break;
+    case"docs":content.appendChild(renderDocsTab());content.style.overflow="hidden";break;   // chỉ tài liệu tự cuộn (1 thanh cuộn)
     case"add":content.appendChild(renderAddTab());break;
     default:state.tab="home";content.appendChild(renderHomeTab());
   }
