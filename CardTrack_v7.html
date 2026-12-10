@@ -3946,13 +3946,21 @@ async function docsEnsureHtml(c,id){
   if(r.error)throw r.error;
   docsCacheSet(id,{u:r.data.updated_at,html:r.data.html,title:r.data.title});
 }
-async function docsUpload(file){
+async function docsUpload(file,forceId){
   const c=docsClient();if(!c){showToast("Cần đăng nhập cloud để tải file lên");return}
   try{
     const html=await file.text();
     const m=html.match(/<title>([\s\S]*?)<\/title>/i);
     const title=((m&&m[1])||file.name.replace(/\.html?$/i,"")).trim().slice(0,120);
-    const same=(_docs.list||[]).find(d=>d.title===title);
+    const same=forceId?(_docs.list||[]).find(d=>d.id===forceId):(_docs.list||[]).find(d=>d.title===title);
+    // Tiêu đề khác mọi tài liệu đang có mà đang xem 1 tài liệu → hỏi: thay bản đang xem hay thêm mới
+    if(!same&&forceId===undefined&&_docs.sel){
+      const cur=(_docs.list||[]).find(d=>d.id===_docs.sel);
+      if(cur){askConfirm({title:"Tải tài liệu lên",
+        body:`File mới có tiêu đề "${title}", khác tài liệu đang xem "${cur.title}".\n\nThay bản đang xem bằng file mới, hay thêm thành tài liệu riêng?`,
+        okLabel:"Thay bản đang xem",cancelLabel:"Thêm tài liệu mới",
+        onOk:()=>docsUpload(file,cur.id),onCancel:()=>docsUpload(file,null)});return}
+    }
     const id=same?same.id:"doc-"+Date.now().toString(36);
     const r=await c.from("private_docs").upsert({id,title,html}).select("id,title,updated_at").single();
     if(r.error)throw r.error;
@@ -3977,8 +3985,10 @@ function renderDocsTab(){
   const fileIn=h("input",{type:"file",accept:".html,.htm,text/html",style:{display:"none"},
     onChange:e=>{const f=e.target.files&&e.target.files[0];if(f)docsUpload(f);e.target.value=""}});
   const bar=h("div",{style:{display:"flex",gap:"6px",alignItems:"center",flexWrap:"wrap",marginBottom:"8px"}});
-  list.forEach(d=>bar.appendChild(h("button",{className:"chip"+(d.id===_docs.sel?" sel":""),
-    onClick:async()=>{_docs.sel=d.id;const c=docsClient();if(c){try{await docsEnsureHtml(c,d.id)}catch{}}render()}},d.title)));
+  const fdU=u=>{try{const t=new Date(u);return isNaN(t)?"":String(t.getDate()).padStart(2,"0")+"/"+String(t.getMonth()+1).padStart(2,"0")}catch{return ""}};
+  list.forEach(d=>bar.appendChild(h("button",{className:"chip"+(d.id===_docs.sel?" sel":""),title:"Cập nhật "+(d.updated_at||""),
+    onClick:async()=>{_docs.sel=d.id;const c=docsClient();if(c){try{await docsEnsureHtml(c,d.id)}catch{}}render()}},
+    d.title,fdU(d.updated_at)?h("span",{style:{opacity:.6,fontWeight:500,marginLeft:"6px",fontSize:"11px"}},fdU(d.updated_at)):null)));
   const sp=h("div",{style:{flex:1}});bar.appendChild(sp);
   const btn=(t,title,fn)=>h("button",{className:"chip",title,style:{minHeight:"36px",padding:"4px 10px"},onClick:fn},t);
   if(_docs.sel&&docsCacheGet(_docs.sel))bar.appendChild(btn("⤢","Toàn màn hình",()=>{_docs.full=true;syncDocsLayer()}));
