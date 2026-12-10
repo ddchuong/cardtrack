@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612101116';</script>
+<script>window.CT_BUILD='v202612101550';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2790,7 +2790,10 @@ function renderAssetsTab(){
     w.appendChild(h("p",{className:"hint",style:{padding:"12px"}},
       "// chưa có "+ASSET_TYPE_LABEL[sub].toLowerCase()+" nào — bấm nút bên dưới để thêm"));
   }else{
-    filt.forEach(a=>w.appendChild(renderAssetRow(a)));
+    // Sổ TK: sắp theo ngày đáo hạn gần nhất lên đầu (sổ không có ngày đáo hạn xuống cuối)
+    const list=sub==="savings"?filt.slice().sort((x,y)=>{const dx=assetDaysToMaturity(x),dy=assetDaysToMaturity(y);
+      return (dx==null?1e9:dx)-(dy==null?1e9:dy);}):filt;
+    list.forEach(a=>w.appendChild(renderAssetRow(a)));
   }
   // Add button + Bulk import (dán JSON nhiều mục cùng lúc)
   const btnStyle={flex:"1",minHeight:"44px",padding:"10px 12px",fontSize:"14px",fontWeight:"700",borderRadius:"8px",cursor:"pointer"};
@@ -2977,9 +2980,10 @@ function renderAssetRow(a){
   let title=a.name||"(chưa tên)", subline="";
   let cur=0, cost=0, hasPct=true;
 
-  let extraLine="";
+  let extraLine="", dueSoon=false;
   if(a.type==="savings"){
     const days=assetDaysToMaturity(a);
+    dueSoon=days!=null&&days<=30;   // đáo hạn trong 30 ngày → highlight
     cur=assetFxToVND(assetExpectedAmount(a),a.currency);
     cost=assetFxToVND(a.amount||0,a.currency);
     title=a.name||a.provider||"Sổ TK";
@@ -3003,13 +3007,15 @@ function renderAssetRow(a){
   // "Gốc" màu xám trung tính; chỉ phần % lãi/lỗ có màu (xanh lá = lời, đỏ = lỗ)
   const pctStr=hasPct?h("span",{style:{color:plColor,fontWeight:700}}," ("+(pct>=0?"+":"")+pct.toFixed(1)+"%)"):"";
 
-  return h("div",{className:"ev-card",style:{cursor:"pointer",display:"flex",alignItems:"center",gap:"10px",padding:"12px",marginBottom:"8px",background:"var(--card-bg)",borderRadius:"10px",border:"1px solid var(--line)"},
+  return h("div",{className:"ev-card",style:{cursor:"pointer",display:"flex",alignItems:"center",gap:"10px",padding:"12px",marginBottom:"8px",
+      background:dueSoon?"color-mix(in srgb, var(--warn) 12%, var(--card-bg))":"var(--card-bg)",borderRadius:"10px",
+      border:dueSoon?"1px solid var(--warn)":"1px solid var(--line)",boxShadow:dueSoon?"inset 4px 0 0 var(--warn)":"none"},
     onClick:()=>{buzz(6);setState({assetDetailId:a.id})}},
     h("div",{style:{fontSize:"22px",flexShrink:0,lineHeight:"1"}},icon),
     h("div",{style:{flex:"1",minWidth:0}},
       h("div",{style:{fontWeight:"700",fontSize:"14px",color:"var(--text)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},title),
       h("div",{style:{fontSize:"12px",color:"var(--text3)",marginTop:"2px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},subline),
-      extraLine?h("div",{style:{fontSize:"12px",color:"var(--text3)",marginTop:"2px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},extraLine):null),
+      extraLine?h("div",{style:{fontSize:"12px",color:dueSoon?"var(--warn)":"var(--text3)",fontWeight:dueSoon?700:400,marginTop:"2px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},(dueSoon?"⏰ ":"")+extraLine):null),
     h("div",{style:{textAlign:"right",flexShrink:0,minWidth:"120px"}},
       h("div",{style:{fontSize:"14px",fontWeight:"800",color:"var(--text)",fontFamily:"var(--font-mono)",whiteSpace:"nowrap"}},"HT "+money(cur)),
       h("div",{style:{fontSize:"12px",color:"var(--text3)",marginTop:"2px",fontFamily:"var(--font-mono)",whiteSpace:"nowrap",fontWeight:"600"}},"Gốc "+money(cost),pctStr)));
