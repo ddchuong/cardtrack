@@ -987,6 +987,7 @@ let ALL_CARDS=[
       {category:"Giáo dục",rate:.10,maxCashback:400000,maxSpend:4000000}
     ],
     minSpend:0,minOtherSpend:2000000,sharedMaxCashback:800000,sharedCats:["Bảo hiểm","Y tế","Giáo dục"],
+    catMcc:{"Giáo dục":["7295","8211","8220","8241","8244","8249","8299","8351"],"Bảo hiểm":["5960","6300"],"Y tế":["4119","5047","5122","5912","5975","5976","8011","8021","8031","8041","8042","8043","8044","8049","8050","8062","8071","8082","8099"]},
     note:"Thể lệ từ 09/10/2026: hoàn 10% Bảo hiểm–Y tế–Giáo dục, tối đa 400K/lĩnh vực/kỳ, tổng 800K/kỳ; điều kiện chi tiêu lĩnh vực KHÁC ≥ 2tr/kỳ. GD rủi ro KHÔNG tính vào mốc 2tr (thể lệ PDF + trang sản phẩm cập nhật 04/12/2026): 4111/4131/4789, 4829/6011/6051, 6211, 7801/7995 — app tự loại theo MCC của GD/shop, hoặc nhập lĩnh vực Risk_MB. Xăng (5541), điện nước, cửa hàng tiện lợi VẪN tính (trang thông báo 02/10 có liệt kê thêm nhóm Tiện ích nhưng thể lệ chính thức không có).",
     annualFee:800000,afNext:"2027-03",afWaive:"100tr/năm"},
   {id:"mb-8026",name:"MB JCB Ultimate (T)",network:"JCB",last4:"8026",cardNum:"356772****8026",stmtDay:8,dueDay:20,color:"#1A4DB3",
@@ -996,6 +997,7 @@ let ALL_CARDS=[
       {category:"Giáo dục",rate:.10,maxCashback:400000,maxSpend:4000000}
     ],
     minSpend:0,minOtherSpend:2000000,sharedMaxCashback:800000,sharedCats:["Bảo hiểm","Y tế","Giáo dục"],
+    catMcc:{"Giáo dục":["7295","8211","8220","8241","8244","8249","8299","8351"],"Bảo hiểm":["5960","6300"],"Y tế":["4119","5047","5122","5912","5975","5976","8011","8021","8031","8041","8042","8043","8044","8049","8050","8062","8071","8082","8099"]},
     note:"Thể lệ từ 09/10/2026: hoàn 10% Bảo hiểm–Y tế–Giáo dục, tối đa 400K/lĩnh vực/kỳ, tổng 800K/kỳ; điều kiện chi tiêu lĩnh vực KHÁC ≥ 2tr/kỳ. GD rủi ro KHÔNG tính vào mốc 2tr (thể lệ PDF + trang sản phẩm cập nhật 04/12/2026): 4111/4131/4789, 4829/6011/6051, 6211, 7801/7995 — app tự loại theo MCC của GD/shop, hoặc nhập lĩnh vực Risk_MB. Xăng (5541), điện nước, cửa hàng tiện lợi VẪN tính (trang thông báo 02/10 có liệt kê thêm nhóm Tiện ích nhưng thể lệ chính thức không có).",
     annualFee:800000,afNext:"2027-05",afWaive:"100tr/năm"},
 
@@ -1853,7 +1855,8 @@ function renderOtherSpendRow(card,ct){
   const risk=ct.filter(t=>!cats0.has(t.category)&&isRiskMb(t)).reduce((a,t)=>a+t.amount,0);
   return h("div",{className:"minspend-row "+(met?"met":"unmet")},
     h("div",{className:"minspend-head"},
-      h("span",{className:"minspend-label"},"Chi tiêu lĩnh vực khác"),
+      h("span",{className:"minspend-label",role:"button",tabIndex:0,title:"Xem MCC loại trừ & GD trong kỳ",style:{cursor:"pointer",textDecoration:"underline dotted",textUnderlineOffset:"3px"},
+        onClick:()=>showOtherSpendSheet(card,ct)},"Chi tiêu lĩnh vực khác ⓘ"),
       h("span",{className:"minspend-val "+(met?"met":"unmet")},`${fmtK(os)} / ${fmtK(need)}`)),
     h("div",{className:"bar-track"},h("div",{className:"bar-fill",style:{width:pct+"%",background:met?"var(--green)":"var(--warn)",transition:"width .5s cubic-bezier(.4,0,.2,1)"}})),
     h("div",{className:"minspend-sub"},
@@ -7063,6 +7066,39 @@ function cardCatMccs(card,cat){
   const gen=[];for(let n=1;n<=9999;n++)if(mccCatCandidates(n,[]).includes(cat))gen.push(String(n).padStart(4,"0"));
   return {src:"generic",mccs:gen};
 }
+// Popup "Chi tiêu lĩnh vực khác": MCC loại trừ (lĩnh vực được hoàn + GD rủi ro MB) và GD trong kỳ tính / không tính
+function showOtherSpendSheet(card,ct){
+  const close=()=>{back.remove();sh.remove()};
+  const back=h("div",{className:"sheet-back","aria-hidden":"true",onClick:close});
+  const sh=h("div",{className:"sheet",role:"dialog","aria-modal":"true","aria-label":"Chi tiêu lĩnh vực khác",style:{maxHeight:"80vh",overflowY:"auto"}},
+    h("div",{className:"sheet-h"},h("span",{className:"sheet-t"},`Chi tiêu lĩnh vực khác — ${shortCardName(card)} •${card.last4}`),
+      h("button",{className:"sheet-x","aria-label":"Đóng",onClick:close},"✕")));
+  const sec=t=>h("div",{style:{fontSize:"13px",fontWeight:700,margin:"10px 0 4px"}},t);
+  const row=(a,b,c)=>h("div",{style:{display:"flex",gap:"10px",fontSize:"13px",padding:"3px 0",borderBottom:"1px solid var(--border)"}},
+    h("span",{className:"mono",style:{fontWeight:700,minWidth:"86px"}},a),h("span",{style:{color:"var(--text2)",flex:"1",minWidth:0}},b),c?h("span",{className:"mono",style:{whiteSpace:"nowrap"}},c):null);
+  sh.appendChild(h("div",{className:"hint"},`Cần ≥ ${fmtK(card.minOtherSpend)}/kỳ sao kê. Chi tiêu khác = GD KHÔNG thuộc các lĩnh vực được hoàn và KHÔNG thuộc nhóm GD rủi ro dưới đây.`));
+  // 1) GD rủi ro
+  sh.appendChild(sec("⛔ GD rủi ro — không tính"));
+  Object.entries(RISK_MB_MCC).forEach(([m,l])=>sh.appendChild(row(m,l)));
+  sh.appendChild(h("div",{className:"hint",style:{fontSize:"12px",marginTop:"4px"}},"Và: rút/ứng tiền mặt, phí & lãi, GD hoàn/huỷ, GD khống hoặc có tính chất đại lý (thu hộ tiền điện/vé máy bay/cước cho người khác)."));
+  // 2) Lĩnh vực được hoàn (không phải "khác")
+  sh.appendChild(sec("🎯 Lĩnh vực được hoàn — không tính vào chi tiêu khác"));
+  (card.cashbackCategories||[]).forEach(c=>{const mccs=(card.catMcc&&card.catMcc[c.category])||cardCatMccs(card,c.category).mccs;
+    sh.appendChild(row((CAT_ICONS[c.category]||"")+" "+c.category,mccRanges(mccs).map(r=>r.from===r.to?r.from:r.from+"–"+r.to).join(", ")||"—"));});
+  // 3) GD trong kỳ
+  const cats=new Set((card.cashbackCategories||[]).map(c=>c.category));
+  const list=(ct||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if(list.length){
+    sh.appendChild(sec("🧾 GD kỳ này"));
+    list.forEach(t=>{const m=txMcc(t),why=cats.has(t.category)?"✗ "+t.category:isRiskMb(t)?"✗ rủi ro"+(m?" "+m:""):"✓ tính";
+      sh.appendChild(row(fmtDateVi(t.date).replace(/^T\d,\s*|^CN,\s*/,""),(t.shop||t.note||t.category||"—")+(m?" · "+m:""),
+        h("span",{style:{color:why.startsWith("✓")?"var(--green)":"var(--text3)"}},fmtK(t.amount)+" "+why)));});
+    sh.appendChild(h("div",{style:{fontSize:"13px",fontWeight:700,marginTop:"6px",textAlign:"right"}},`Tổng chi tiêu khác: ${fmtK(otherSpendTotal(card,ct))} / ${fmtK(card.minOtherSpend)}`));
+  }
+  sh.appendChild(h("div",{className:"hint",style:{fontSize:"11px",marginTop:"10px"}},"Theo thể lệ MB JCB Ultimate (PDF, trang sản phẩm cập nhật 04/12/2026). MCC lấy theo GD nhập tay, không có thì theo shop."));
+  document.body.appendChild(back);document.body.appendChild(sh);
+}
+
 function showMccSheet(card,cat){
   const close=()=>{back.remove();sh.remove()};
   const back=h("div",{className:"sheet-back","aria-hidden":"true",onClick:close});
