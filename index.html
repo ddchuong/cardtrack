@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612110836';</script>
+<script>window.CT_BUILD='v202612111449';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2836,6 +2836,8 @@ const GOLD_PRICE_RULES=[
 ];
 const GOLD_UNIT_CHI={"chỉ":1,"chi":1,"lượng":10,"luong":10,"cây":10,"cay":10,"gram":1/3.75,"g":1/3.75,"gr":1/3.75};
 let _goldBusy=false;
+// Ưu đãi mới quét được (bảng promo_feed, Claude ghi mỗi lần quét tuần) — app chỉ ĐỌC, không tự quét sống.
+let _pfCache=null,_pfBusy=false,_pfAt=null;
 // ═══ Biểu đồ giá trị tài sản Vàng — TỪ NGÀY CÓ GIÁ CẬP NHẬT ĐẦU TIÊN trở đi (không vẽ lùi về ngày mua) ═══
 // Mỗi điểm = 1 ngày có giá (price_hist): Giá trị = Σ qty × giá lô ngày đó (đường zic zắc);
 // Vốn = Σ qty × giá mua của các lô đang giữ (đường thẳng, chỉ nhích lên khi mua thêm lô mới).
@@ -3230,6 +3232,7 @@ function render(){
   app.appendChild(renderTabBar());
   content.scrollTop=targetScroll;
   requestAnimationFrame(()=>{try{syncDocsLayer()}catch(e){console.error("docs",e)}});
+  requestAnimationFrame(()=>{try{inboxMaybeLoad()}catch(e){console.error("inbox",e)}});
   // iOS Safari đôi khi tự khôi phục scroll sau khi JS chạy → set lại sau khi paint.
   if(viewChanged)requestAnimationFrame(()=>{const c=document.querySelector(".content");if(c)c.scrollTop=targetScroll;});
   if(state.sheet){
@@ -4358,6 +4361,7 @@ function renderHomeTab(){
       h("button",{className:"es-btn",onClick:()=>setState({sheet:"settings"})},"Chọn thẻ")));
     return w;
   }
+  {const ib=renderInboxBanner();if(ib)w.appendChild(ib);}
   // ── Hero: CB kỳ này là số quan trọng nhất — chính xác tới đồng, không rút gọn ──
   let sumSp=0,sumCb=0,sumPot=0;
   rawCards.forEach(c=>{const t=getCycleTxns(c);sumSp+=t.reduce((s,x)=>s+x.amount,0);const cb=calcTotalCb(c,t);sumCb+=cb;const maxCb=maxCardCb(c);sumPot+=Math.max(maxCb-cb,0)});
@@ -6273,6 +6277,8 @@ function renderAlertsTab(){
       h("div",{className:"es-ic"},"🎉"),
       h("div",{className:"es-t"},"Không có gì cần nhắc"),
       h("div",{className:"es-s"},"Mọi sao kê đã ổn, không có PTN nào sắp charge — cứ yên tâm chi tiêu")));
+    w.appendChild(h("div",{className:"ev-section"},"📰 Ưu đãi mới quét được"));
+    w.appendChild(renderPromoFeedSection());
     w.appendChild(h("div",{className:"ev-section"},"🛍️ Trả góp"));
     w.appendChild(alInsSection(cards,insList));
     w.appendChild(h("div",{className:"ev-section"},"🔁 Chi tiêu định kỳ"));
@@ -6307,6 +6313,10 @@ function renderAlertsTab(){
     w.appendChild(h("div",{className:"ev-section"},"🏷 Ưu đãi sắp hết hạn"));
     w.appendChild(promoSec);
   }
+
+  // ── Ưu đãi mới quét được (promo_feed) — đọc lại kết quả quét tuần, không quét sống ──
+  w.appendChild(h("div",{className:"ev-section"},"📰 Ưu đãi mới quét được"));
+  w.appendChild(renderPromoFeedSection());
 
   // ── Thêm vào Lịch iPhone ──
   w.appendChild(h("div",{className:"ics-bar"},
@@ -6940,6 +6950,78 @@ function promoAlertSection() {
   return box;
 }
 
+// ═══ Ưu đãi mới quét được (bảng promo_feed) ═══
+// Claude mở trình duyệt thật quét trang bank (ngoài app, lịch tuần) rồi ghi kết quả vào
+// promo_feed trên Supabase. Nút này KHÔNG tự quét sống từ trình duyệt của Chuong (vướng
+// CORS + nhiều trang cần chạy JS) — chỉ đọc lại kết quả quét gần nhất, rất nhanh.
+async function loadPromoFeed(){
+  const c=window.ctSync&&ctSync.client?ctSync.client():null;
+  if(!c){showToast("Cần đăng nhập cloud để xem ưu đãi mới");return}
+  _pfBusy=true;render();
+  try{
+    const r=await c.from("promo_feed_active").select("*");
+    if(r.error)throw r.error;
+    _pfCache=r.data||[];_pfAt=new Date();
+  }catch(e){
+    console.error("loadPromoFeed",e);
+    showToast("Không tải được ưu đãi mới: "+(e.message||String(e)));
+  }finally{
+    _pfBusy=false;render();
+  }
+}
+function pfDaysLeft(end){
+  if(!end)return null;
+  return Math.ceil((parseLocalDate(end)-new Date(new Date().toDateString()))/864e5);
+}
+function renderPromoFeedSection(){
+  const w=h("div",null);
+  const stamp=_pfAt?`cập nhật lúc ${_pfAt.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}`:"chưa tải lần nào";
+  w.appendChild(h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px",marginBottom:"6px"}},
+    h("span",{className:"hint"},stamp),
+    h("button",{className:"chip",title:"Xem ưu đãi quét được trong 7 ngày gần nhất, vẫn còn hiệu lực",
+      style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_pfBusy,onClick:()=>loadPromoFeed()},
+      _pfBusy?"⏳":"🔄 Ưu đãi mới")));
+  if(_pfCache===null){
+    w.appendChild(h("div",{className:"hint",style:{fontSize:"11px",margin:"4px 0 8px"}},
+      "Bấm 🔄 để xem ưu đãi quét được trong 7 ngày gần nhất, vẫn còn hiệu lực."));
+    return w;
+  }
+  const ids=new Set(state.selectedCardIds);
+  const mine=_pfCache.filter(p=>p.card_id&&ids.has(p.card_id));
+  const others=_pfCache.filter(p=>!p.card_id||!ids.has(p.card_id));
+  if(!mine.length&&!others.length){
+    w.appendChild(h("div",{className:"es"},
+      h("div",{className:"es-ic"},"📰"),
+      h("div",{className:"es-t"},"Không có ưu đãi mới"),
+      h("div",{className:"es-s"},"7 ngày gần nhất chưa quét được gì mới.")));
+    return w;
+  }
+  const row=p=>{
+    const card=ALL_CARDS.find(c=>c.id===p.card_id);
+    const days=pfDaysLeft(p.end_date);
+    const isNew=p.discovered_at&&(new Date()-parseLocalDate(p.discovered_at))<2*864e5;
+    return h("a",{href:p.source_url||undefined,target:p.source_url?"_blank":undefined,rel:"noopener",
+      className:"alert-row",style:{width:"100%",display:"flex",textDecoration:"none",color:"inherit"}},
+      h("span",{className:"alert-ic"},p.kind==="new_card"?"💳":"🏷"),
+      h("span",null,
+        isNew?h("span",{style:{color:"var(--green)",fontWeight:800,marginRight:"4px"}},"MỚI "):null,
+        h("b",null,p.title),card?` · ${card.name}`:(p.bank?` · ${p.bank}`:""),
+        days!=null?`: ${days<=0?"hết hạn hôm nay":`còn ${days} ngày`}`:"",
+        p.detail?h("div",{className:"hint",style:{margin:"2px 0 0"}},p.detail):null,
+        p.verified===false?h("span",{style:{color:"var(--warn)",fontSize:"11px",marginLeft:"4px"}},"· CHƯA XÁC MINH"):null));
+  };
+  if(mine.length){
+    w.appendChild(h("div",{className:"ev-section",style:{fontSize:"12px",margin:"6px 0 4px"}},"Thẻ của anh"));
+    mine.forEach(p=>w.appendChild(row(p)));
+  }
+  if(others.length){
+    w.appendChild(h("div",{className:"ev-section",style:{fontSize:"12px",margin:"6px 0 4px"}},"Khác / thẻ mới đáng cân nhắc"));
+    others.slice(0,5).forEach(p=>w.appendChild(row(p)));
+    if(others.length>5)w.appendChild(h("div",{className:"hint",style:{padding:"4px 0"}},`+ ${others.length-5} mục khác`));
+  }
+  return w;
+}
+
 // ── Dữ liệu ──
 function stDataBody() {
   const w = h("div", { style: { marginTop: "var(--s2)" } });
@@ -6955,6 +7037,7 @@ function stDataBody() {
 
 function renderSheet(app) {
   if (typeof renderConfirmSheet === "function" && state.sheet === "confirm") return renderConfirmSheet(app);
+  if (state.sheet === "inbox") return renderInboxSheet(app);
   if (state.sheet !== "settings") return;
   const close = () => { _stConfirmOff = null; setState({ sheet: null }); };
   app.appendChild(h("div", { className: "sheet-back", "aria-hidden": "true", onClick: close }));
@@ -6984,6 +7067,8 @@ function renderSheet(app) {
   sh.appendChild(stSection("points", "Điểm / miles",
     ptN ? `${ptN} thẻ đã cấu hình điểm` : "chưa cấu hình thẻ tích điểm", ptRatesBody));
 
+  sh.appendChild(stSection("inbox", "📥 GD từ email (Claude Duet)",
+    (_inbox.items||[]).length ? `${_inbox.items.length} GD chờ duyệt` : "mã kết nối · câu lệnh Duet", stInboxBody));
   sh.appendChild(stSection("data", "Dữ liệu & sao lưu", "export / import / CSV", stDataBody));
   sh.appendChild(stSection("cloud", "☁️ Đồng bộ đám mây",
     (window.ctSync && ctSync.userEmail()) ? ctSync.userEmail() : "chưa đăng nhập", stCloudBody));
@@ -7066,6 +7151,260 @@ function cardCatMccs(card,cat){
   const gen=[];for(let n=1;n<=9999;n++)if(mccCatCandidates(n,[]).includes(cat))gen.push(String(n).padStart(4,"0"));
   return {src:"generic",mccs:gen};
 }
+// ═══ GD TỪ EMAIL (Claude Duet → Supabase txn_inbox → duyệt trong app) ═══
+// Duet đọc Gmail báo GD, gọi RPC ingest_txns (mã kết nối riêng) → bảng txn_inbox (pending).
+// App: badge ở Tổng quan → sheet duyệt (khớp thẻ theo 4 số cuối, khớp shop/MCC/lĩnh vực, cảnh báo trùng) → ✓ thêm / ✗ bỏ.
+const INBOX_SUPA_URL="https://ogoauykxmccacnxzcbdz.supabase.co";
+const INBOX_SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9nb2F1eWt4bWNjYWNueHpjYmR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5Mjk2MDEsImV4cCI6MjEwNDUwNTYwMX0.GSlt6iaO7nQ_6TZUOvF-4o8oxReHLnNumAJqvvhKIvM";   // khoá anon công khai (đã có sẵn trong app)
+let _inbox={items:null,loading:false,fetchedAt:0,err:"",edit:{},busy:false,tokens:null,newToken:"",paste:"",showPaste:false};
+function inboxClient(){return docsClient()}
+async function inboxLoad(force){
+  const c=inboxClient();if(!c||_inbox.loading)return;
+  if(!force&&Date.now()-_inbox.fetchedAt<5*60*1000)return;
+  _inbox.loading=true;
+  const before=(_inbox.items||[]).length;
+  try{
+    const r=await c.from("txn_inbox").select("id,source,bank,card_last4,txn_date,txn_time,merchant,amount,currency")
+      .eq("status","pending").order("txn_date",{ascending:true}).limit(300);
+    if(r.error)throw r.error;
+    _inbox.items=r.data||[];_inbox.err="";
+  }catch(e){_inbox.err=String(e&&e.message||e);if(/txn_inbox/.test(_inbox.err)&&/exist|schema/i.test(_inbox.err))_inbox.items=[]}
+  finally{_inbox.loading=false;_inbox.fetchedAt=Date.now();
+    if((_inbox.items||[]).length!==before||state.sheet==="inbox")render()}
+}
+function inboxMaybeLoad(){if(inboxClient())inboxLoad(false)}
+try{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")inboxMaybeLoad()})}catch{}
+
+// Làm sạch tên shop trong email: "VNM HO CHI MINH PLX_SAI GON_CH19" → "PLX SAI GON CH19"
+function inboxCleanMerchant(m){
+  return String(m||"").replace(/[_*]+/g," ")
+    .replace(/^\s*(VNM|VN)\s+/i,"")
+    .replace(/\b(VNPAY|ZALOPAY|SHOPEEPAY|MOMO|PAYOO|VIETQR|NAPAS)\b\s*-?/ig," ")
+    .replace(/\b(HO CHI MINH|HOCHIMINH|HCM|HA NOI|HANOI|SAI GON|SAIGON|VIET NAM|VIETNAM)\b/ig,m0=>/sai ?gon/i.test(m0)?m0:" ")
+    .replace(/\s{2,}/g," ").trim();
+}
+// Khớp shop trong kho (ref_shops cloud + SHOP_CARD_MAP): trả {name,mcc,category} hoặc null
+function inboxMatchShop(merchant){
+  const cands=[merchant,inboxCleanMerchant(merchant)].filter(Boolean);
+  try{for(const q of cands){const r=window.ctRef&&ctRef.shopByName?ctRef.shopByName(q):null;if(r)return {name:r.name,mcc:r.mcc?String(r.mcc):"",category:r.category||""}}}catch{}
+  let pool=[];
+  try{pool=(window.ctRef&&ctRef.getShops?ctRef.getShops():[]).filter(x=>x&&x.name).map(x=>({name:x.name,mcc:x.mcc?String(x.mcc):"",category:x.category||"",texts:[x.name,...(x.aliases||[])]}))}catch{}
+  SHOP_CARD_MAP.forEach(s=>pool.push({name:s.shop,mcc:"",category:s.category,texts:[s.shop,...(s.aliases||[])]}));
+  let best=null,bs=0;
+  for(const q of cands)for(const p of pool){const sc=shopMatchScore(q,p.texts);if(sc>bs){bs=sc;best=p}}
+  if(bs<65)return null;
+  const nm=(String(best.name).match(/-(\d{4})$/)||[])[1];   // tên kiểu "HaiYen-8043" → MCC trong tên
+  return {name:best.name,mcc:best.mcc||nm||shopMccOf(best.name),category:best.category};
+}
+function inboxCardsFor(last4){
+  if(!last4)return [];
+  const all=ALL_CARDS.filter(c=>c&&String(c.last4||String(c.cardNum||"").slice(-4))===String(last4));
+  const sel=all.filter(c=>state.selectedCardIds.includes(c.id));
+  return sel.length?sel:all;
+}
+function inboxPickCat(card,shop){
+  const has=c=>card&&card.cashbackCategories.some(x=>x.category===c);
+  const cands=[];
+  if(shop&&shop.category&&CATEGORIES.includes(shop.category))cands.push(shop.category);
+  if(shop&&shop.mcc)mccCatCandidates(shop.mcc,[]).forEach(c=>{if(!cands.includes(c))cands.push(c)});
+  return cands.find(has)||cands.find(c=>CATEGORIES.includes(c))||"Khác";
+}
+// Gợi ý ban đầu cho 1 dòng (giữ lại chỉnh sửa của người dùng trong _inbox.edit)
+function inboxSuggest(it){
+  if(_inbox.edit[it.id])return _inbox.edit[it.id];
+  const cards=inboxCardsFor(it.card_last4),card=cards.length===1?cards[0]:null;
+  const shop=inboxMatchShop(it.merchant);
+  const e={cardId:card?card.id:"",shop:shop?shop.name:inboxCleanMerchant(it.merchant)||it.merchant,
+    mcc:shop&&/^\d{4}$/.test(shop.mcc||"")?shop.mcc:"",category:inboxPickCat(card,shop),matchedShop:!!shop,nCards:cards.length};
+  _inbox.edit[it.id]=e;return e;
+}
+function inboxDupOf(it,e){
+  if(!e.cardId)return null;
+  const amt=Math.abs(+it.amount),d0=parseLocalDate(it.txn_date);
+  return [...(state.transactions||[]),...(state.txnArchive||[])].find(t=>t.cardId===e.cardId&&Math.abs(Math.abs(+t.amount)-amt)<1
+    &&Math.abs((parseLocalDate(t.date)-d0)/864e5)<=2)||null;
+}
+async function inboxDecide(it,accept){
+  const c=inboxClient();if(!c){showToast("Cần đăng nhập ☁️ để duyệt");return}
+  const e=inboxSuggest(it);
+  let txId=null;
+  if(accept){
+    if(!e.cardId){showToast("Chọn thẻ cho giao dịch trước");return}
+    const newTx={id:newTxnId(),cardId:e.cardId,shop:(e.shop||it.merchant).trim(),amount:+it.amount,category:e.category||"Khác",date:it.txn_date,src:"email"};
+    if(/^\d{4}$/.test(e.mcc||""))newTx.mcc=e.mcc;
+    state.transactions.unshift(newTx);persist();txId=newTx.id;
+  }
+  _inbox.items=(_inbox.items||[]).filter(x=>x.id!==it.id);delete _inbox.edit[it.id];render();
+  try{const r=await c.from("txn_inbox").update({status:accept?"accepted":"rejected",txn_id:txId,decided_at:new Date().toISOString()}).eq("id",it.id);
+    if(r.error)throw r.error}
+  catch(err){showToast("⚠ Đã "+(accept?"thêm GD":"bỏ")+" nhưng chưa cập nhật được hộp chờ: "+(err.message||err))}
+}
+async function inboxAcceptAll(){
+  const ok=(_inbox.items||[]).filter(it=>{const e=inboxSuggest(it);return e.cardId&&!inboxDupOf(it,e)});
+  if(!ok.length){showToast("Không có dòng nào đủ điều kiện thêm nhanh");return}
+  for(const it of ok)await inboxDecide(it,true);
+  showToast(`✓ Đã thêm ${ok.length} giao dịch từ email`);
+}
+// Dán tay (dự phòng khi Duet không gọi được web): mỗi dòng "dd/mm/yyyy | 4887 | Tên shop | 123000" hoặc JSON mảng
+function inboxParsePaste(txt){
+  const out=[];const s=String(txt||"").trim();if(!s)return out;
+  const hash=x=>{let h1=5381;for(const ch of x)h1=((h1*33)^ch.charCodeAt(0))>>>0;return h1.toString(36)};
+  if(/^\s*\[/.test(s)){try{JSON.parse(s).forEach(o=>o&&out.push({txn_date:o.txn_date,card_last4:o.card_last4||null,merchant:o.merchant,amount:+o.amount,bank:o.bank||null,
+    msg_id:o.msg_id||("paste-"+hash(JSON.stringify(o)))}))}catch{};return out}
+  s.split(/\r?\n/).forEach(line=>{
+    const p=line.split(/\s*[|\t;]\s*/).map(x=>x.trim()).filter(Boolean);if(p.length<3)return;
+    const dm=p[0].match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/),iso=p[0].match(/^\d{4}-\d{2}-\d{2}$/);
+    if(!dm&&!iso)return;
+    const date=iso?p[0]:`${dm[3].length===2?"20"+dm[3]:dm[3]}-${dm[2].padStart(2,"0")}-${dm[1].padStart(2,"0")}`;
+    const last4=(p.find(x=>/^\d{4}$/.test(x))||null);
+    const amtRaw=p[p.length-1],neg=/^-|hoàn|refund/i.test(amtRaw);
+    const amt=+(amtRaw.replace(/[^\d]/g,""));if(!amt)return;
+    const merch=p.slice(1,-1).filter(x=>x!==last4).join(" ")||"(không rõ)";
+    out.push({txn_date:date,card_last4:last4,merchant:merch,amount:neg?-amt:amt,msg_id:"paste-"+hash(line.trim())});
+  });
+  return out;
+}
+async function inboxSubmitPaste(){
+  const c=inboxClient();if(!c){showToast("Cần đăng nhập ☁️");return}
+  const rows=inboxParsePaste(_inbox.paste).map(r=>({...r,source:"paste"}));
+  if(!rows.length){showToast("Không đọc được dòng nào — định dạng: dd/mm/yyyy | 4 số cuối | shop | số tiền");return}
+  try{const r=await c.from("txn_inbox").upsert(rows,{onConflict:"user_id,msg_id",ignoreDuplicates:true});if(r.error)throw r.error;
+    _inbox.paste="";_inbox.showPaste=false;showToast(`✓ Đã đưa ${rows.length} dòng vào danh sách chờ duyệt`);await inboxLoad(true)}
+  catch(e){showToast("⚠ "+(e.message||e))}
+}
+
+function renderInboxBanner(){
+  const n=(_inbox.items||[]).length;if(!n)return null;
+  return h("button",{className:"chip",style:{width:"100%",justifyContent:"center",margin:"0 0 10px",minHeight:"40px",fontWeight:800,
+      background:"color-mix(in srgb, var(--accent) 14%, var(--card-bg))",border:"1px solid var(--accent)"},
+    onClick:()=>{buzz(6);setState({sheet:"inbox"})}},`📥 ${n} giao dịch từ email chờ duyệt`);
+}
+function renderInboxSheet(app){
+  const close=()=>setState({sheet:null});
+  app.appendChild(h("div",{className:"sheet-back","aria-hidden":"true",onClick:close}));
+  const items=_inbox.items||[];
+  const sh=h("div",{className:"sheet",role:"dialog","aria-modal":"true","aria-label":"GD từ email chờ duyệt",style:{maxHeight:"88vh",overflowY:"auto"}},
+    h("div",{className:"sheet-h"},h("span",{className:"sheet-t"},`📥 GD từ email (${items.length})`),
+      h("button",{className:"sheet-x","aria-label":"Đóng",onClick:close},"✕")));
+  if(!inboxClient()){sh.appendChild(h("p",{className:"hint"},"Cần đăng nhập ☁️ Đồng bộ đám mây để xem giao dịch chờ duyệt."));app.appendChild(sh);return}
+  if(_inbox.err)sh.appendChild(h("p",{className:"hint",style:{color:"var(--red)"}},"⚠ "+_inbox.err+(/txn_inbox/.test(_inbox.err)?" — chạy file update_20261211b_txn_inbox.sql trên Supabase":"")));
+  const tools=h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",margin:"0 0 8px"}},
+    items.length?h("button",{className:"chip sel",style:{minHeight:"34px",fontWeight:700},onClick:()=>inboxAcceptAll()},"✓ Thêm tất cả dòng đã khớp (không trùng)"):null,
+    h("button",{className:"chip",style:{minHeight:"34px"},onClick:()=>inboxLoad(true)},_inbox.loading?"⏳":"🔄 Tải lại"),
+    h("button",{className:"chip"+(_inbox.showPaste?" sel":""),style:{minHeight:"34px"},onClick:()=>{_inbox.showPaste=!_inbox.showPaste;render()}},"📋 Dán tay"));
+  sh.appendChild(tools);
+  if(_inbox.showPaste){
+    const ta=h("textarea",{rows:5,placeholder:"Mỗi dòng: 10/12/2026 | 4887 | PLX SAI GON | 87529\n(hoặc dán JSON mảng Duet trả về)",
+      style:{width:"100%",boxSizing:"border-box",fontFamily:"var(--font-mono)",fontSize:"12px",padding:"8px",borderRadius:"8px",border:"1px solid var(--line)",background:"var(--bg2)",color:"var(--text)"},
+      onInput:e=>{_inbox.paste=e.target.value}});
+    ta.value=_inbox.paste;
+    sh.appendChild(ta);
+    sh.appendChild(h("button",{className:"submit",style:{margin:"6px 0 10px",fontSize:"14px"},onClick:()=>inboxSubmitPaste()},"Đưa vào danh sách chờ duyệt"));
+  }
+  if(!items.length){sh.appendChild(h("p",{className:"hint",style:{padding:"8px 0"}},_inbox.loading?"Đang tải…":"Không có giao dịch nào chờ duyệt 🎉"));app.appendChild(sh);return}
+  const selCards=selectedCards();
+  items.forEach(it=>{
+    const e=inboxSuggest(it),card=ALL_CARDS.find(c=>c.id===e.cardId),dup=inboxDupOf(it,e),refund=+it.amount<0;
+    const box=h("div",{className:"ev-card",style:{padding:"10px",marginBottom:"8px",borderRadius:"10px",border:"1px solid "+(dup?"var(--warn)":"var(--line)"),background:"var(--card-bg)"}});
+    box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",fontSize:"12px",color:"var(--text3)"}},
+      h("span",null,fmtDateVi(it.txn_date)+(it.txn_time?" "+it.txn_time:"")+" · "+(it.bank||"")+(it.card_last4?" ••"+it.card_last4:"")),
+      h("span",{className:"mono",style:{fontWeight:800,fontSize:"14px",color:refund?"var(--green)":"var(--text)"}},(refund?"↩ ":"")+money(Math.abs(+it.amount)))));
+    box.appendChild(h("div",{className:"mono",style:{fontSize:"12px",color:"var(--text2)",margin:"2px 0 6px",wordBreak:"break-word"}},"✉️ "+it.merchant));
+    // Thẻ
+    const cs=h("select",{style:{width:"100%",marginBottom:"6px"},onChange:ev=>{e.cardId=ev.target.value;const cc=ALL_CARDS.find(c=>c.id===e.cardId);
+        e.category=inboxPickCat(cc,e.matchedShop?inboxMatchShop(it.merchant):null);render()}},
+      h("option",{value:""},e.nCards?"— chọn thẻ —":"— thẻ ••"+(it.card_last4||"?")+" không có trong app, chọn thẻ —"));
+    const opts=inboxCardsFor(it.card_last4);(opts.length?opts:selCards).forEach(c=>cs.appendChild(h("option",{value:c.id,selected:c.id===e.cardId},c.name+" ••"+c.last4)));
+    if(opts.length&&!opts.some(c=>c.id===e.cardId)&&card)cs.appendChild(h("option",{value:card.id,selected:true},card.name+" ••"+card.last4));
+    box.appendChild(cs);
+    // Shop + lĩnh vực
+    const row=h("div",{style:{display:"flex",gap:"6px",marginBottom:"6px"}});
+    const si=h("input",{type:"text",value:e.shop,style:{flex:"1",minWidth:0},onChange:ev=>{e.shop=ev.target.value;const m=inboxMatchShop(e.shop);
+      if(m){e.mcc=/^\d{4}$/.test(m.mcc||"")?m.mcc:e.mcc;e.matchedShop=true;e.category=inboxPickCat(ALL_CARDS.find(c=>c.id===e.cardId),m)}render()}});
+    const cats=card?[...new Set([...card.cashbackCategories.map(x=>x.category),...CATEGORIES])]:CATEGORIES;
+    const ct=h("select",{style:{flex:"0 0 42%"},onChange:ev=>{e.category=ev.target.value}});
+    cats.forEach(c=>ct.appendChild(h("option",{value:c,selected:c===e.category},(CAT_ICONS[c]||"")+" "+c)));
+    row.appendChild(si);row.appendChild(ct);box.appendChild(row);
+    const flags=[];
+    flags.push(e.matchedShop?`✓ shop khớp kho${e.mcc?" · MCC "+e.mcc:""}`:"• shop mới (chưa có trong kho)");
+    if(dup)flags.push(`⚠ có thể trùng: ${dup.shop} ${money(Math.abs(dup.amount))} ngày ${fmtDateVi(dup.date)}`);
+    if(!e.nCards)flags.push("⚠ thẻ không có trong app");
+    box.appendChild(h("div",{style:{fontSize:"11.5px",color:dup?"var(--warn)":"var(--text3)",marginBottom:"6px",lineHeight:"1.4"}},flags.join(" · ")));
+    box.appendChild(h("div",{style:{display:"flex",gap:"6px"}},
+      h("button",{className:"chip sel",style:{flex:"1",minHeight:"36px",fontWeight:700},disabled:!e.cardId,onClick:()=>inboxDecide(it,true)},dup?"✓ Vẫn thêm":"✓ Thêm"),
+      h("button",{className:"chip",style:{flex:"1",minHeight:"36px"},onClick:()=>inboxDecide(it,false)},dup?"✗ Bỏ (đã nhập)":"✗ Bỏ")));
+    sh.appendChild(box);
+  });
+  app.appendChild(sh);
+}
+
+// ── Cài đặt: mã kết nối + câu lệnh cho Duet ──
+function inboxDuetPrompt(token){
+  return `Mỗi ngày lúc 20:00 (giờ Việt Nam), và mỗi khi tôi bấm Run now, hãy làm:
+
+1) Gọi POST ${INBOX_SUPA_URL}/rest/v1/rpc/ingest_since
+   Headers: apikey: ${INBOX_SUPA_KEY} · Authorization: Bearer ${INBOX_SUPA_KEY} · Content-Type: application/json
+   Body: {"p_token":"${token||"<MÃ KẾT NỐI>"}"}
+   → lấy last_email_at. Chỉ quét email ĐẾN SAU (last_email_at − 1 ngày). Nếu null → quét 3 ngày gần nhất.
+
+2) Tìm trong Gmail các email BÁO GIAO DỊCH THẺ của: VPBank, CIMB, MSB, MB, BIDV, HDBank, HSBC, VIB (chỉ trong khoảng thời gian ở bước 1).
+   Mỗi giao dịch lấy: msg_id (ID email Gmail; nếu 1 email có nhiều GD thì thêm "#1", "#2"…), bank, card_last4 (CHỈ 4 số cuối),
+   txn_date (YYYY-MM-DD), txn_time (HH:MM nếu có), merchant (tên đơn vị như trong email), amount (số, VND; GD hoàn tiền của shop ghi số ÂM),
+   currency, email_at (thời điểm email đến, ISO 8601 có múi giờ).
+   BỎ QUA: thanh toán dư nợ thẻ / nạp tiền vào thẻ ("Payment", "NAP TIEN VAO THE"), cashback/hoàn tiền ưu đãi của ngân hàng,
+   biến động tài khoản thanh toán (không phải thẻ), OTP, quảng cáo, sao kê.
+
+3) Gọi POST ${INBOX_SUPA_URL}/rest/v1/rpc/ingest_txns (cùng headers)
+   Body: {"p_token":"${token||"<MÃ KẾT NỐI>"}","p_items":[ …danh sách ở bước 2… ]}  (tối đa 200 GD/lần; nhiều hơn thì gửi nhiều lần)
+   Server tự bỏ GD trùng (theo msg_id) nên gửi lại không sao.
+
+4) Báo lại ngắn gọn: số GD tìm thấy, inserted / duplicates / rejected. Nếu không gọi được web, trả về các dòng dạng
+   "dd/mm/yyyy | 4 số cuối | merchant | amount" để tôi dán vào CardTrack (📥 → Dán tay).
+
+Không bao giờ gửi số thẻ đầy đủ, mã OTP hay số dư tài khoản.`;
+}
+async function inboxLoadTokens(){
+  const c=inboxClient();if(!c)return;
+  try{const r=await c.from("ingest_tokens").select("id,label,created_at,last_used_at,revoked_at").order("created_at",{ascending:false});
+    if(r.error)throw r.error;_inbox.tokens=r.data||[]}catch(e){_inbox.tokens=[];_inbox.err=String(e.message||e)}
+  if(state.sheet==="settings")render();
+}
+function inboxCopy(txt,label){
+  const done=()=>showToast("✓ Đã chép "+label);
+  try{navigator.clipboard.writeText(txt).then(done,()=>{fallback()})}catch{fallback()}
+  function fallback(){const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");done()}catch{}t.remove()}
+}
+function stInboxBody(){
+  const w=h("div",{style:{marginTop:"var(--s2)"}});
+  if(!inboxClient()){w.appendChild(h("p",{className:"hint"},"Đăng nhập ☁️ Đồng bộ đám mây trước để tạo mã kết nối."));return w}
+  if(_inbox.tokens===null){_inbox.tokens=[];inboxLoadTokens()}
+  w.appendChild(h("p",{className:"hint"},"Claude Duet (tài khoản cá nhân) đọc email báo GD → gửi vào danh sách chờ duyệt (📥 ở Tổng quan). Mã kết nối chỉ ghi được vào danh sách chờ, không đọc được dữ liệu khác."));
+  if(_inbox.newToken){
+    w.appendChild(h("div",{style:{padding:"8px",borderRadius:"8px",border:"1px solid var(--warn)",background:"var(--bg2)",margin:"6px 0"}},
+      h("div",{style:{fontSize:"12px",fontWeight:700,color:"var(--warn)",marginBottom:"4px"}},"🔑 Mã mới — CHỈ hiện 1 lần, chép ngay vào Duet:"),
+      h("div",{className:"mono",style:{fontSize:"12px",wordBreak:"break-all",userSelect:"all"}},_inbox.newToken),
+      h("div",{style:{display:"flex",gap:"6px",marginTop:"6px",flexWrap:"wrap"}},
+        h("button",{className:"chip",onClick:()=>inboxCopy(_inbox.newToken,"mã")},"📋 Chép mã"),
+        h("button",{className:"chip sel",onClick:()=>inboxCopy(inboxDuetPrompt(_inbox.newToken),"câu lệnh Duet (có mã)")},"📋 Chép câu lệnh Duet"))));
+  }
+  const btns=h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",margin:"6px 0"}},
+    h("button",{className:"chip sel",onClick:async()=>{
+      const c=inboxClient();try{const r=await c.rpc("create_ingest_token",{p_label:"Claude Duet"});if(r.error)throw r.error;
+        if(!r.data||!r.data.ok)throw new Error((r.data&&r.data.err)||"không tạo được mã");
+        _inbox.newToken=r.data.token;await inboxLoadTokens();render()}catch(e){showToast("⚠ "+(e.message||e))}}},"＋ Tạo mã kết nối"),
+    h("button",{className:"chip",onClick:()=>inboxCopy(inboxDuetPrompt(""),"câu lệnh Duet (chưa có mã)")},"📋 Câu lệnh mẫu"),
+    h("button",{className:"chip",onClick:()=>setState({sheet:"inbox"})},`📥 Chờ duyệt (${(_inbox.items||[]).length})`));
+  w.appendChild(btns);
+  (_inbox.tokens||[]).forEach(t=>{
+    const off=!!t.revoked_at;
+    w.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"8px",fontSize:"12px",padding:"4px 0",borderBottom:"1px solid var(--border)",opacity:off?.5:1}},
+      h("span",null,`${t.label||"Mã"} · tạo ${fmtDateVi(String(t.created_at).slice(0,10))}`+(t.last_used_at?` · dùng ${fmtDateVi(String(t.last_used_at).slice(0,10))}`:" · chưa dùng")+(off?" · đã thu hồi":"")),
+      off?null:h("button",{className:"chip",style:{minHeight:"28px",padding:"2px 8px"},onClick:()=>askConfirm({title:"Thu hồi mã này?",body:"Duet dùng mã này sẽ không gửi được GD nữa (cần tạo mã mới).",okLabel:"Thu hồi",danger:true,
+        onOk:async()=>{try{const r=await inboxClient().rpc("revoke_ingest_token",{p_id:t.id});if(r.error)throw r.error;_inbox.newToken="";await inboxLoadTokens()}catch(e){showToast("⚠ "+(e.message||e))}}})},"Thu hồi")));
+  });
+  return w;
+}
+
 // Popup "Chi tiêu lĩnh vực khác": MCC loại trừ (lĩnh vực được hoàn + GD rủi ro MB) và GD trong kỳ tính / không tính
 function showOtherSpendSheet(card,ct){
   const close=()=>{back.remove();sh.remove()};
