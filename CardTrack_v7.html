@@ -7067,8 +7067,8 @@ function renderSheet(app) {
   sh.appendChild(stSection("points", "Điểm / miles",
     ptN ? `${ptN} thẻ đã cấu hình điểm` : "chưa cấu hình thẻ tích điểm", ptRatesBody));
 
-  sh.appendChild(stSection("inbox", "📥 GD từ email (Claude Duet)",
-    (_inbox.items||[]).length ? `${_inbox.items.length} GD chờ duyệt` : "mã kết nối · câu lệnh Duet", stInboxBody));
+  sh.appendChild(stSection("inbox", "📥 GD từ email (Gmail tự động)",
+    (_inbox.items||[]).length ? `${_inbox.items.length} GD chờ duyệt` : "mã kết nối cho script Gmail", stInboxBody));
   sh.appendChild(stSection("data", "Dữ liệu & sao lưu", "export / import / CSV", stDataBody));
   sh.appendChild(stSection("cloud", "☁️ Đồng bộ đám mây",
     (window.ctSync && ctSync.userEmail()) ? ctSync.userEmail() : "chưa đăng nhập", stCloudBody));
@@ -7151,11 +7151,9 @@ function cardCatMccs(card,cat){
   const gen=[];for(let n=1;n<=9999;n++)if(mccCatCandidates(n,[]).includes(cat))gen.push(String(n).padStart(4,"0"));
   return {src:"generic",mccs:gen};
 }
-// ═══ GD TỪ EMAIL (Claude Duet → Supabase txn_inbox → duyệt trong app) ═══
-// Duet đọc Gmail báo GD, gọi RPC ingest_txns (mã kết nối riêng) → bảng txn_inbox (pending).
+// ═══ GD TỪ EMAIL (Google Apps Script trong Gmail → Supabase txn_inbox → duyệt trong app) ═══
+// Script tools/gmail_cardtrack_ingest.gs đọc thư báo GD, gọi RPC ingest_txns (mã kết nối riêng) → bảng txn_inbox (pending).
 // App: badge ở Tổng quan → sheet duyệt (khớp thẻ theo 4 số cuối, khớp shop/MCC/lĩnh vực, cảnh báo trùng) → ✓ thêm / ✗ bỏ.
-const INBOX_SUPA_URL="https://ogoauykxmccacnxzcbdz.supabase.co";
-const INBOX_SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9nb2F1eWt4bWNjYWNueHpjYmR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5Mjk2MDEsImV4cCI6MjEwNDUwNTYwMX0.GSlt6iaO7nQ_6TZUOvF-4o8oxReHLnNumAJqvvhKIvM";   // khoá anon công khai (đã có sẵn trong app)
 let _inbox={items:null,loading:false,fetchedAt:0,err:"",edit:{},busy:false,tokens:null,newToken:"",paste:"",showPaste:false};
 function inboxClient(){return docsClient()}
 async function inboxLoad(force){
@@ -7250,7 +7248,7 @@ async function inboxAcceptAll(){
   for(const it of ok)await inboxDecide(it,true);
   showToast(`✓ Đã thêm ${ok.length} giao dịch từ email`);
 }
-// Dán tay (dự phòng khi Duet không gọi được web): mỗi dòng "dd/mm/yyyy | 4887 | Tên shop | 123000" hoặc JSON mảng
+// Dán tay (dự phòng): mỗi dòng "dd/mm/yyyy | 4887 | Tên shop | 123000" hoặc JSON mảng
 function inboxParsePaste(txt){
   const out=[];const s=String(txt||"").trim();if(!s)return out;
   const hash=x=>{let h1=5381;for(const ch of x)h1=((h1*33)^ch.charCodeAt(0))>>>0;return h1.toString(36)};
@@ -7258,7 +7256,7 @@ function inboxParsePaste(txt){
     msg_id:o.msg_id||("paste-"+hash(JSON.stringify(o)))}))}catch{};return out}
   s.split(/\r?\n/).forEach(line=>{
     let p=line.split(/\s*[|\t;]\s*/).map(x=>x.trim()).filter(Boolean);
-    // trường tuỳ chọn "id:<gmail id>" (Duet thêm vào) → chống trùng chắc chắn hơn so với hash dòng
+    // trường tuỳ chọn "id:<gmail id>" → chống trùng chắc chắn hơn so với hash dòng
     const idf=p.find(x=>/^id:\s*\S+/i.test(x));p=p.filter(x=>x!==idf);if(p.length<3)return;
     const dm=p[0].match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/),iso=p[0].match(/^\d{4}-\d{2}-\d{2}$/);
     if(!dm&&!iso)return;
@@ -7301,7 +7299,7 @@ function renderInboxSheet(app){
     h("button",{className:"chip"+(_inbox.showPaste?" sel":""),style:{minHeight:"34px"},onClick:()=>{_inbox.showPaste=!_inbox.showPaste;render()}},"📋 Dán tay"));
   sh.appendChild(tools);
   if(_inbox.showPaste){
-    const ta=h("textarea",{rows:5,placeholder:"Mỗi dòng: 10/12/2026 | 4887 | PLX SAI GON | 87529\n(hoặc dán JSON mảng Duet trả về)",
+    const ta=h("textarea",{rows:5,placeholder:"Mỗi dòng: 10/12/2026 | 4887 | PLX SAI GON | 87529\n(hoặc dán JSON mảng)",
       style:{width:"100%",boxSizing:"border-box",fontFamily:"var(--font-mono)",fontSize:"12px",padding:"8px",borderRadius:"8px",border:"1px solid var(--line)",background:"var(--bg2)",color:"var(--text)"},
       onInput:e=>{_inbox.paste=e.target.value}});
     ta.value=_inbox.paste;
@@ -7345,31 +7343,7 @@ function renderInboxSheet(app){
   app.appendChild(sh);
 }
 
-// ── Cài đặt: mã kết nối + câu lệnh cho Duet ──
-function inboxDuetPrompt(token){
-  return `Mỗi ngày lúc 20:00 (giờ Việt Nam), và mỗi khi tôi bấm Run now, hãy làm:
-
-1) Gọi POST ${INBOX_SUPA_URL}/rest/v1/rpc/ingest_since
-   Headers: apikey: ${INBOX_SUPA_KEY} · Authorization: Bearer ${INBOX_SUPA_KEY} · Content-Type: application/json
-   Body: {"p_token":"${token||"<MÃ KẾT NỐI>"}"}
-   → lấy last_email_at. Chỉ quét email ĐẾN SAU (last_email_at − 1 ngày). Nếu null → quét 3 ngày gần nhất.
-
-2) Tìm trong Gmail các email BÁO GIAO DỊCH THẺ của: VPBank, CIMB, MSB, MB, BIDV, HDBank, HSBC, VIB (chỉ trong khoảng thời gian ở bước 1).
-   Mỗi giao dịch lấy: msg_id (ID email Gmail; nếu 1 email có nhiều GD thì thêm "#1", "#2"…), bank, card_last4 (CHỈ 4 số cuối),
-   txn_date (YYYY-MM-DD), txn_time (HH:MM nếu có), merchant (tên đơn vị như trong email), amount (số, VND; GD hoàn tiền của shop ghi số ÂM),
-   currency, email_at (thời điểm email đến, ISO 8601 có múi giờ).
-   BỎ QUA: thanh toán dư nợ thẻ / nạp tiền vào thẻ ("Payment", "NAP TIEN VAO THE"), cashback/hoàn tiền ưu đãi của ngân hàng,
-   biến động tài khoản thanh toán (không phải thẻ), OTP, quảng cáo, sao kê.
-
-3) Gọi POST ${INBOX_SUPA_URL}/rest/v1/rpc/ingest_txns (cùng headers)
-   Body: {"p_token":"${token||"<MÃ KẾT NỐI>"}","p_items":[ …danh sách ở bước 2… ]}  (tối đa 200 GD/lần; nhiều hơn thì gửi nhiều lần)
-   Server tự bỏ GD trùng (theo msg_id) nên gửi lại không sao.
-
-4) Báo lại ngắn gọn: số GD tìm thấy, inserted / duplicates / rejected. Nếu không gọi được web, trả về các dòng dạng
-   "dd/mm/yyyy | 4 số cuối | merchant | amount" để tôi dán vào CardTrack (📥 → Dán tay).
-
-Không bao giờ gửi số thẻ đầy đủ, mã OTP hay số dư tài khoản.`;
-}
+// ── Cài đặt: mã kết nối cho script Gmail (tools/gmail_cardtrack_ingest.gs) ──
 async function inboxLoadTokens(){
   const c=inboxClient();if(!c)return;
   try{const r=await c.from("ingest_tokens").select("id,label,created_at,last_used_at,revoked_at").order("created_at",{ascending:false});
@@ -7385,28 +7359,26 @@ function stInboxBody(){
   const w=h("div",{style:{marginTop:"var(--s2)"}});
   if(!inboxClient()){w.appendChild(h("p",{className:"hint"},"Đăng nhập ☁️ Đồng bộ đám mây trước để tạo mã kết nối."));return w}
   if(_inbox.tokens===null){_inbox.tokens=[];inboxLoadTokens()}
-  w.appendChild(h("p",{className:"hint"},"Claude Duet (tài khoản cá nhân) đọc email báo GD → gửi vào danh sách chờ duyệt (📥 ở Tổng quan). Mã kết nối chỉ ghi được vào danh sách chờ, không đọc được dữ liệu khác."));
+  w.appendChild(h("p",{className:"hint"},"Script Gmail (tools/gmail_cardtrack_ingest.gs, chạy trong Google của anh) đọc thư báo GD → gửi vào danh sách chờ duyệt (📥 ở Tổng quan). Mã kết nối chỉ ghi được vào danh sách chờ, không đọc được dữ liệu khác. Dán mã vào Script Properties → CT_TOKEN."));
   if(_inbox.newToken){
     w.appendChild(h("div",{style:{padding:"8px",borderRadius:"8px",border:"1px solid var(--warn)",background:"var(--bg2)",margin:"6px 0"}},
-      h("div",{style:{fontSize:"12px",fontWeight:700,color:"var(--warn)",marginBottom:"4px"}},"🔑 Mã mới — CHỈ hiện 1 lần, chép ngay vào Duet:"),
+      h("div",{style:{fontSize:"12px",fontWeight:700,color:"var(--warn)",marginBottom:"4px"}},"🔑 Mã mới — CHỈ hiện 1 lần, chép ngay vào script (CT_TOKEN):"),
       h("div",{className:"mono",style:{fontSize:"12px",wordBreak:"break-all",userSelect:"all"}},_inbox.newToken),
       h("div",{style:{display:"flex",gap:"6px",marginTop:"6px",flexWrap:"wrap"}},
-        h("button",{className:"chip",onClick:()=>inboxCopy(_inbox.newToken,"mã")},"📋 Chép mã"),
-        h("button",{className:"chip sel",onClick:()=>inboxCopy(inboxDuetPrompt(_inbox.newToken),"câu lệnh Duet (có mã)")},"📋 Chép câu lệnh Duet"))));
+        h("button",{className:"chip sel",onClick:()=>inboxCopy(_inbox.newToken,"mã")},"📋 Chép mã"))));
   }
   const btns=h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",margin:"6px 0"}},
     h("button",{className:"chip sel",onClick:async()=>{
-      const c=inboxClient();try{const r=await c.rpc("create_ingest_token",{p_label:"Claude Duet"});if(r.error)throw r.error;
+      const c=inboxClient();try{const r=await c.rpc("create_ingest_token",{p_label:"Gmail script"});if(r.error)throw r.error;
         if(!r.data||!r.data.ok)throw new Error((r.data&&r.data.err)||"không tạo được mã");
         _inbox.newToken=r.data.token;await inboxLoadTokens();render()}catch(e){showToast("⚠ "+(e.message||e))}}},"＋ Tạo mã kết nối"),
-    h("button",{className:"chip",onClick:()=>inboxCopy(inboxDuetPrompt(""),"câu lệnh Duet (chưa có mã)")},"📋 Câu lệnh mẫu"),
     h("button",{className:"chip",onClick:()=>setState({sheet:"inbox"})},`📥 Chờ duyệt (${(_inbox.items||[]).length})`));
   w.appendChild(btns);
   (_inbox.tokens||[]).forEach(t=>{
     const off=!!t.revoked_at;
     w.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"8px",fontSize:"12px",padding:"4px 0",borderBottom:"1px solid var(--border)",opacity:off?.5:1}},
       h("span",null,`${t.label||"Mã"} · tạo ${fmtDateVi(String(t.created_at).slice(0,10))}`+(t.last_used_at?` · dùng ${fmtDateVi(String(t.last_used_at).slice(0,10))}`:" · chưa dùng")+(off?" · đã thu hồi":"")),
-      off?null:h("button",{className:"chip",style:{minHeight:"28px",padding:"2px 8px"},onClick:()=>askConfirm({title:"Thu hồi mã này?",body:"Duet dùng mã này sẽ không gửi được GD nữa (cần tạo mã mới).",okLabel:"Thu hồi",danger:true,
+      off?null:h("button",{className:"chip",style:{minHeight:"28px",padding:"2px 8px"},onClick:()=>askConfirm({title:"Thu hồi mã này?",body:"Script Gmail dùng mã này sẽ không gửi được GD nữa (cần tạo mã mới).",okLabel:"Thu hồi",danger:true,
         onOk:async()=>{try{const r=await inboxClient().rpc("revoke_ingest_token",{p_id:t.id});if(r.error)throw r.error;_inbox.newToken="";await inboxLoadTokens()}catch(e){showToast("⚠ "+(e.message||e))}}})},"Thu hồi")));
   });
   return w;
