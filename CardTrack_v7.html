@@ -7294,7 +7294,7 @@ function renderInboxSheet(app){
   if(!inboxClient()){sh.appendChild(h("p",{className:"hint"},"Cần đăng nhập ☁️ Đồng bộ đám mây để xem giao dịch chờ duyệt."));app.appendChild(sh);return}
   if(_inbox.err)sh.appendChild(h("p",{className:"hint",style:{color:"var(--red)"}},"⚠ "+_inbox.err+(/txn_inbox/.test(_inbox.err)?" — chạy file update_20261211b_txn_inbox.sql trên Supabase":"")));
   const tools=h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",margin:"0 0 8px"}},
-    items.length?h("button",{className:"chip sel",style:{minHeight:"34px",fontWeight:700},onClick:()=>inboxAcceptAll()},"✓ Thêm tất cả dòng đã khớp (không trùng)"):null,
+    items.length?h("button",{className:"chip sel",style:{minHeight:"34px",fontWeight:700},onClick:()=>inboxAcceptAll()},"✓ Thêm tất cả (bỏ qua dòng trùng)"):null,
     h("button",{className:"chip",style:{minHeight:"34px"},onClick:()=>inboxLoad(true)},_inbox.loading?"⏳":"🔄 Tải lại"),
     h("button",{className:"chip"+(_inbox.showPaste?" sel":""),style:{minHeight:"34px"},onClick:()=>{_inbox.showPaste=!_inbox.showPaste;render()}},"📋 Dán tay"));
   sh.appendChild(tools);
@@ -7310,34 +7310,42 @@ function renderInboxSheet(app){
   const selCards=selectedCards();
   items.forEach(it=>{
     const e=inboxSuggest(it),card=ALL_CARDS.find(c=>c.id===e.cardId),dup=inboxDupOf(it,e),refund=+it.amount<0;
-    const box=h("div",{className:"ev-card",style:{padding:"10px",marginBottom:"8px",borderRadius:"10px",border:"1px solid "+(dup?"var(--warn)":"var(--line)"),background:"var(--card-bg)"}});
-    box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",fontSize:"12px",color:"var(--text3)"}},
-      h("span",null,fmtDateVi(it.txn_date)+(it.txn_time?" "+it.txn_time:"")+" · "+(it.bank||"")+(it.card_last4?" ••"+it.card_last4:(it.card_hint?" ("+it.card_hint+")":""))),
-      h("span",{className:"mono",style:{fontWeight:800,fontSize:"14px",color:refund?"var(--green)":"var(--text)"}},(refund?"↩ ":"")+money(Math.abs(+it.amount)))));
-    box.appendChild(h("div",{className:"mono",style:{fontSize:"12px",color:"var(--text2)",margin:"2px 0 6px",wordBreak:"break-word"}},"✉️ "+it.merchant));
-    // Thẻ
-    const cs=h("select",{style:{width:"100%",marginBottom:"6px"},onChange:ev=>{e.cardId=ev.target.value;const cc=ALL_CARDS.find(c=>c.id===e.cardId);
+    const box=h("div",{style:{display:"block",padding:"10px 12px",marginBottom:"10px",borderRadius:"12px",minWidth:0,overflow:"hidden",
+      border:"1px solid "+(dup?"var(--warn)":"var(--border2)"),background:"var(--card-bg)"}});
+    const ctl={fontSize:"14px",padding:"8px 10px",minHeight:"38px",width:"100%",boxSizing:"border-box"};
+    // Dòng 1: ngày · ngân hàng ••thẻ  |  số tiền
+    box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"8px"}},
+      h("span",{style:{fontSize:"12px",color:"var(--text3)",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},
+        fmtDateVi(it.txn_date)+(it.txn_time?" "+it.txn_time:"")+" · "+(it.bank||"")+(it.card_last4?" ••"+it.card_last4:(it.card_hint?" ("+it.card_hint+")":""))),
+      h("span",{className:"mono",style:{fontWeight:800,fontSize:"16px",whiteSpace:"nowrap",color:refund?"var(--green)":"var(--text)"}},(refund?"↩ ":"")+money(Math.abs(+it.amount)))));
+    // Dòng 2: nội dung gốc trong email
+    box.appendChild(h("div",{className:"mono",style:{fontSize:"12px",color:"var(--text2)",margin:"2px 0 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},"✉️ "+it.merchant+(it.mcc?" · MCC "+it.mcc:"")));
+    // Dòng 3: thẻ
+    const cs=h("select",{style:{...ctl,marginBottom:"6px",display:"block"},onChange:ev=>{e.cardId=ev.target.value;const cc=ALL_CARDS.find(c=>c.id===e.cardId);
         e.category=inboxPickCat(cc,e.matchedShop?inboxMatchShop(it.merchant):null);render()}},
       h("option",{value:""},e.nCards?"— chọn thẻ —":"— thẻ "+(it.card_last4?"••"+it.card_last4:(it.card_hint||"?"))+" không có trong app, chọn thẻ —"));
     const opts=inboxCardsFor(it.card_last4,it.bank);(opts.length?opts:selCards).forEach(c=>cs.appendChild(h("option",{value:c.id,selected:c.id===e.cardId},c.name+" ••"+c.last4)));
     if(opts.length&&!opts.some(c=>c.id===e.cardId)&&card)cs.appendChild(h("option",{value:card.id,selected:true},card.name+" ••"+card.last4));
     box.appendChild(cs);
-    // Shop + lĩnh vực
-    const row=h("div",{style:{display:"flex",gap:"6px",marginBottom:"6px"}});
-    const si=h("input",{type:"text",value:e.shop,style:{flex:"1",minWidth:0},onChange:ev=>{e.shop=ev.target.value;const m=inboxMatchShop(e.shop);
+    // Dòng 4: tên shop + lĩnh vực
+    const row=h("div",{style:{display:"flex",gap:"6px",marginBottom:"6px",minWidth:0}});
+    const si=h("input",{className:"input",type:"text",value:e.shop,placeholder:"Tên shop",style:{...ctl,flex:"1 1 55%",width:"auto",minWidth:0},onChange:ev=>{e.shop=ev.target.value;const m=inboxMatchShop(e.shop);
       if(m){e.mcc=/^\d{4}$/.test(m.mcc||"")?m.mcc:e.mcc;e.matchedShop=true;e.category=inboxPickCat(ALL_CARDS.find(c=>c.id===e.cardId),m)}render()}});
     const cats=card?[...new Set([...card.cashbackCategories.map(x=>x.category),...CATEGORIES])]:CATEGORIES;
-    const ct=h("select",{style:{flex:"0 0 42%"},onChange:ev=>{e.category=ev.target.value}});
+    const ct=h("select",{style:{...ctl,flex:"1 1 45%",width:"auto",minWidth:0},onChange:ev=>{e.category=ev.target.value}});
     cats.forEach(c=>ct.appendChild(h("option",{value:c,selected:c===e.category},(CAT_ICONS[c]||"")+" "+c)));
     row.appendChild(si);row.appendChild(ct);box.appendChild(row);
-    const flags=[];
-    flags.push(e.matchedShop?`✓ shop khớp kho${e.mcc?" · MCC "+e.mcc:""}`:"• shop mới (chưa có trong kho)");
-    if(dup)flags.push(`⚠ có thể trùng: ${dup.shop} ${money(Math.abs(dup.amount))} ngày ${fmtDateVi(dup.date)}`);
-    if(!e.nCards)flags.push("⚠ thẻ không có trong app");
-    box.appendChild(h("div",{style:{fontSize:"11.5px",color:dup?"var(--warn)":"var(--text3)",marginBottom:"6px",lineHeight:"1.4"}},flags.join(" · ")));
-    box.appendChild(h("div",{style:{display:"flex",gap:"6px"}},
-      h("button",{className:"chip sel",style:{flex:"1",minHeight:"36px",fontWeight:700},disabled:!e.cardId,onClick:()=>inboxDecide(it,true)},dup?"✓ Vẫn thêm":"✓ Thêm"),
-      h("button",{className:"chip",style:{flex:"1",minHeight:"36px"},onClick:()=>inboxDecide(it,false)},dup?"✗ Bỏ (đã nhập)":"✗ Bỏ")));
+    // Dòng 5: ghi chú
+    const info=e.matchedShop?`✓ shop có trong kho${e.mcc?" · MCC "+e.mcc:""}`:"• shop mới — kiểm tra lĩnh vực";
+    box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--text3)",marginBottom:"4px"}},info+(!e.nCards?" · ⚠ thẻ không có trong app":"")));
+    if(dup)box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--warn)",fontWeight:700,marginBottom:"6px"}},
+      `⚠ Có thể đã nhập: ${dup.shop} ${money(Math.abs(dup.amount))} · ${fmtDateVi(dup.date)}`));
+    // Dòng 6: nút
+    box.appendChild(h("div",{style:{display:"flex",gap:"8px",marginTop:"6px"}},
+      dup?h("button",{className:"chip sel",style:{flex:"1",minHeight:"38px",fontWeight:700,justifyContent:"center"},onClick:()=>inboxDecide(it,false)},"✗ Bỏ (đã nhập)")
+         :h("button",{className:"chip sel",style:{flex:"1",minHeight:"38px",fontWeight:700,justifyContent:"center"},disabled:!e.cardId,onClick:()=>inboxDecide(it,true)},"✓ Thêm"),
+      dup?h("button",{className:"chip",style:{flex:"1",minHeight:"38px",justifyContent:"center"},disabled:!e.cardId,onClick:()=>inboxDecide(it,true)},"Vẫn thêm")
+         :h("button",{className:"chip",style:{flex:"1",minHeight:"38px",justifyContent:"center"},onClick:()=>inboxDecide(it,false)},"✗ Bỏ")));
     sh.appendChild(box);
   });
   app.appendChild(sh);
