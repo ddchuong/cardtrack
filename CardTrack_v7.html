@@ -7164,7 +7164,7 @@ async function inboxLoad(force){
   _inbox.loading=true;
   const before=(_inbox.items||[]).length;
   try{
-    const r=await c.from("txn_inbox").select("id,source,bank,card_last4,txn_date,txn_time,merchant,amount,currency")
+    const r=await c.from("txn_inbox").select("*")
       .eq("status","pending").order("txn_date",{ascending:true}).limit(300);
     if(r.error)throw r.error;
     _inbox.items=r.data||[];_inbox.err="";
@@ -7196,8 +7196,12 @@ function inboxMatchShop(merchant){
   const nm=(String(best.name).match(/-(\d{4})$/)||[])[1];   // tên kiểu "HaiYen-8043" → MCC trong tên
   return {name:best.name,mcc:best.mcc||nm||shopMccOf(best.name),category:best.category};
 }
-function inboxCardsFor(last4){
-  if(!last4)return [];
+const INBOX_BANK_PREFIX={vpbank:"vpb-",cimb:"cimb-",msb:"msb-",mb:"mb-",bidv:"bidv-",hdbank:"hdb-",hsbc:"hsbc-",vib:"vib-",tcb:"tcb-",techcombank:"tcb-",shb:"shb-",acb:"acb-",uob:"uob-"};
+// Email không đủ 4 số cuối (vd CIMB "***057") → các thẻ của ngân hàng đó
+function inboxCardsByBank(bank){const pre=INBOX_BANK_PREFIX[String(bank||"").toLowerCase()];if(!pre)return [];
+  const all=ALL_CARDS.filter(c=>c&&c.id.startsWith(pre)),sel=all.filter(c=>state.selectedCardIds.includes(c.id));return sel.length?sel:all}
+function inboxCardsFor(last4,bank){
+  if(!last4)return inboxCardsByBank(bank);
   const all=ALL_CARDS.filter(c=>c&&String(c.last4||String(c.cardNum||"").slice(-4))===String(last4));
   const sel=all.filter(c=>state.selectedCardIds.includes(c.id));
   return sel.length?sel:all;
@@ -7212,10 +7216,11 @@ function inboxPickCat(card,shop){
 // Gợi ý ban đầu cho 1 dòng (giữ lại chỉnh sửa của người dùng trong _inbox.edit)
 function inboxSuggest(it){
   if(_inbox.edit[it.id])return _inbox.edit[it.id];
-  const cards=inboxCardsFor(it.card_last4),card=cards.length===1?cards[0]:null;
-  const shop=inboxMatchShop(it.merchant);
+  const cards=inboxCardsFor(it.card_last4,it.bank),card=cards.length===1?cards[0]:null;
+  let shop=inboxMatchShop(it.merchant);
+  if(/^\d{4}$/.test(it.mcc||""))shop={...(shop||{name:inboxCleanMerchant(it.merchant),category:""}),mcc:it.mcc};   // MCC ghi trong email (CIMB) ưu tiên
   const e={cardId:card?card.id:"",shop:shop?shop.name:inboxCleanMerchant(it.merchant)||it.merchant,
-    mcc:shop&&/^\d{4}$/.test(shop.mcc||"")?shop.mcc:"",category:inboxPickCat(card,shop),matchedShop:!!shop,nCards:cards.length};
+    mcc:shop&&/^\d{4}$/.test(shop.mcc||"")?shop.mcc:"",category:inboxPickCat(card,shop),matchedShop:!!(shop&&shop.category),nCards:cards.length};
   _inbox.edit[it.id]=e;return e;
 }
 function inboxDupOf(it,e){
@@ -7252,7 +7257,9 @@ function inboxParsePaste(txt){
   if(/^\s*\[/.test(s)){try{JSON.parse(s).forEach(o=>o&&out.push({txn_date:o.txn_date,card_last4:o.card_last4||null,merchant:o.merchant,amount:+o.amount,bank:o.bank||null,
     msg_id:o.msg_id||("paste-"+hash(JSON.stringify(o)))}))}catch{};return out}
   s.split(/\r?\n/).forEach(line=>{
-    const p=line.split(/\s*[|\t;]\s*/).map(x=>x.trim()).filter(Boolean);if(p.length<3)return;
+    let p=line.split(/\s*[|\t;]\s*/).map(x=>x.trim()).filter(Boolean);
+    // trường tuỳ chọn "id:<gmail id>" (Duet thêm vào) → chống trùng chắc chắn hơn so với hash dòng
+    const idf=p.find(x=>/^id:\s*\S+/i.test(x));p=p.filter(x=>x!==idf);if(p.length<3)return;
     const dm=p[0].match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/),iso=p[0].match(/^\d{4}-\d{2}-\d{2}$/);
     if(!dm&&!iso)return;
     const date=iso?p[0]:`${dm[3].length===2?"20"+dm[3]:dm[3]}-${dm[2].padStart(2,"0")}-${dm[1].padStart(2,"0")}`;
@@ -7260,7 +7267,7 @@ function inboxParsePaste(txt){
     const amtRaw=p[p.length-1],neg=/^-|hoàn|refund/i.test(amtRaw);
     const amt=+(amtRaw.replace(/[^\d]/g,""));if(!amt)return;
     const merch=p.slice(1,-1).filter(x=>x!==last4).join(" ")||"(không rõ)";
-    out.push({txn_date:date,card_last4:last4,merchant:merch,amount:neg?-amt:amt,msg_id:"paste-"+hash(line.trim())});
+    out.push({txn_date:date,card_last4:last4,merchant:merch,amount:neg?-amt:amt,msg_id:idf?"gm-"+idf.replace(/^id:\s*/i,""):"paste-"+hash(line.trim())});
   });
   return out;
 }
@@ -7307,14 +7314,14 @@ function renderInboxSheet(app){
     const e=inboxSuggest(it),card=ALL_CARDS.find(c=>c.id===e.cardId),dup=inboxDupOf(it,e),refund=+it.amount<0;
     const box=h("div",{className:"ev-card",style:{padding:"10px",marginBottom:"8px",borderRadius:"10px",border:"1px solid "+(dup?"var(--warn)":"var(--line)"),background:"var(--card-bg)"}});
     box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",fontSize:"12px",color:"var(--text3)"}},
-      h("span",null,fmtDateVi(it.txn_date)+(it.txn_time?" "+it.txn_time:"")+" · "+(it.bank||"")+(it.card_last4?" ••"+it.card_last4:"")),
+      h("span",null,fmtDateVi(it.txn_date)+(it.txn_time?" "+it.txn_time:"")+" · "+(it.bank||"")+(it.card_last4?" ••"+it.card_last4:(it.card_hint?" ("+it.card_hint+")":""))),
       h("span",{className:"mono",style:{fontWeight:800,fontSize:"14px",color:refund?"var(--green)":"var(--text)"}},(refund?"↩ ":"")+money(Math.abs(+it.amount)))));
     box.appendChild(h("div",{className:"mono",style:{fontSize:"12px",color:"var(--text2)",margin:"2px 0 6px",wordBreak:"break-word"}},"✉️ "+it.merchant));
     // Thẻ
     const cs=h("select",{style:{width:"100%",marginBottom:"6px"},onChange:ev=>{e.cardId=ev.target.value;const cc=ALL_CARDS.find(c=>c.id===e.cardId);
         e.category=inboxPickCat(cc,e.matchedShop?inboxMatchShop(it.merchant):null);render()}},
-      h("option",{value:""},e.nCards?"— chọn thẻ —":"— thẻ ••"+(it.card_last4||"?")+" không có trong app, chọn thẻ —"));
-    const opts=inboxCardsFor(it.card_last4);(opts.length?opts:selCards).forEach(c=>cs.appendChild(h("option",{value:c.id,selected:c.id===e.cardId},c.name+" ••"+c.last4)));
+      h("option",{value:""},e.nCards?"— chọn thẻ —":"— thẻ "+(it.card_last4?"••"+it.card_last4:(it.card_hint||"?"))+" không có trong app, chọn thẻ —"));
+    const opts=inboxCardsFor(it.card_last4,it.bank);(opts.length?opts:selCards).forEach(c=>cs.appendChild(h("option",{value:c.id,selected:c.id===e.cardId},c.name+" ••"+c.last4)));
     if(opts.length&&!opts.some(c=>c.id===e.cardId)&&card)cs.appendChild(h("option",{value:card.id,selected:true},card.name+" ••"+card.last4));
     box.appendChild(cs);
     // Shop + lĩnh vực
