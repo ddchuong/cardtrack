@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612101640';</script>
+<script>window.CT_BUILD='v202612110833';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -987,7 +987,7 @@ let ALL_CARDS=[
       {category:"Giáo dục",rate:.10,maxCashback:400000,maxSpend:4000000}
     ],
     minSpend:0,minOtherSpend:2000000,sharedMaxCashback:800000,sharedCats:["Bảo hiểm","Y tế","Giáo dục"],
-    note:"Thể lệ từ 09/10/2026: hoàn 10% Bảo hiểm–Y tế–Giáo dục, tối đa 400K/lĩnh vực/kỳ, tổng 800K/kỳ; điều kiện chi tiêu lĩnh vực KHÁC ≥ 2tr/kỳ. GD có MCC rủi ro (4111/4131/4789, 4829/6011/6051, 6211, 7801/7995 — tra MCC trong tab Tra cứu) nhập lĩnh vực Risk_MB, không tính vào mốc 2tr.",
+    note:"Thể lệ từ 09/10/2026: hoàn 10% Bảo hiểm–Y tế–Giáo dục, tối đa 400K/lĩnh vực/kỳ, tổng 800K/kỳ; điều kiện chi tiêu lĩnh vực KHÁC ≥ 2tr/kỳ. GD rủi ro KHÔNG tính vào mốc 2tr (thể lệ PDF + trang sản phẩm cập nhật 04/12/2026): 4111/4131/4789, 4829/6011/6051, 6211, 7801/7995 — app tự loại theo MCC của GD/shop, hoặc nhập lĩnh vực Risk_MB. Xăng (5541), điện nước, cửa hàng tiện lợi VẪN tính (trang thông báo 02/10 có liệt kê thêm nhóm Tiện ích nhưng thể lệ chính thức không có).",
     annualFee:800000,afNext:"2027-03",afWaive:"100tr/năm"},
   {id:"mb-8026",name:"MB JCB Ultimate (T)",network:"JCB",last4:"8026",cardNum:"356772****8026",stmtDay:8,dueDay:20,color:"#1A4DB3",
     cashbackCategories:[
@@ -996,7 +996,7 @@ let ALL_CARDS=[
       {category:"Giáo dục",rate:.10,maxCashback:400000,maxSpend:4000000}
     ],
     minSpend:0,minOtherSpend:2000000,sharedMaxCashback:800000,sharedCats:["Bảo hiểm","Y tế","Giáo dục"],
-    note:"Thể lệ từ 09/10/2026: hoàn 10% Bảo hiểm–Y tế–Giáo dục, tối đa 400K/lĩnh vực/kỳ, tổng 800K/kỳ; điều kiện chi tiêu lĩnh vực KHÁC ≥ 2tr/kỳ. GD có MCC rủi ro (4111/4131/4789, 4829/6011/6051, 6211, 7801/7995 — tra MCC trong tab Tra cứu) nhập lĩnh vực Risk_MB, không tính vào mốc 2tr.",
+    note:"Thể lệ từ 09/10/2026: hoàn 10% Bảo hiểm–Y tế–Giáo dục, tối đa 400K/lĩnh vực/kỳ, tổng 800K/kỳ; điều kiện chi tiêu lĩnh vực KHÁC ≥ 2tr/kỳ. GD rủi ro KHÔNG tính vào mốc 2tr (thể lệ PDF + trang sản phẩm cập nhật 04/12/2026): 4111/4131/4789, 4829/6011/6051, 6211, 7801/7995 — app tự loại theo MCC của GD/shop, hoặc nhập lĩnh vực Risk_MB. Xăng (5541), điện nước, cửa hàng tiện lợi VẪN tính (trang thông báo 02/10 có liệt kê thêm nhóm Tiện ích nhưng thể lệ chính thức không có).",
     annualFee:800000,afNext:"2027-05",afWaive:"100tr/năm"},
 
   // ── MB JCB Hi Collection (T) — Di chuyển & CHTL (cửa hàng tiện lợi) 10% max 50K/danh mục ──
@@ -1252,7 +1252,9 @@ window.ALL_CARDS = ALL_CARDS; // expose so ctRef.mergeCloudCards can mutate the 
 const CATEGORIES=["Siêu thị","Ẩm thực","Du lịch","Online","Online Shopee/Tiktok","Bảo hiểm","Y tế","Giáo dục","Nhà sách","Điện máy","Thời trang","Di chuyển","Giải trí","Vé Vietjet","Nước ngoài","Mua sắm","Beauty","Risk_MB","Khác"];
 window.CATEGORIES = CATEGORIES;
 // MCC bị MB JCB Ultimate loại khỏi "chi tiêu lĩnh vực khác" (thể lệ 09/10/2026) — nhập GD vào lĩnh vực "Risk_MB"
-const RISK_MB_MCC={"4111":"Vận tải khác","4131":"Vận tải khác","4789":"Vận tải khác","4829":"Chuyển tiền","6011":"Rút tiền mặt","6051":"Ngoại tệ / money order / séc du lịch","6211":"Môi giới / giao dịch chứng khoán","7801":"Sòng bạc trực tuyến","7995":"Cá cược / đánh bạc"};
+const RISK_MB_MCC={"4111":"Vận tải khác","4131":"Vận tải khác","4789":"Vận tải khác","4829":"Chuyển tiền","6011":"Rút tiền mặt","6051":"Ngoại tệ / money order / séc du lịch","6211":"Môi giới / giao dịch chứng khoán","7801":"Sòng bạc trực tuyến","7995":"Cá cược / đánh bạc",};   // theo thể lệ PDF & trang sản phẩm MB JCB Ultimate (cập nhật 04/12/2026) — KHÔNG loại 4900/5499/5541/5542
+// GD rủi ro MB: nhập lĩnh vực Risk_MB HOẶC MCC (nhập tay / theo shop) thuộc danh sách trên
+function isRiskMb(t){return t.category==="Risk_MB"||!!RISK_MB_MCC[txMcc(t)]}
 window.RISK_MB_MCC=RISK_MB_MCC;
 const SHOP_SUGGESTIONS={
   "Siêu thị":["KingFood","TopsMarket","Coop","MegaM","Emart","AnNam","BHX","BigC","Glam Beautique","Muji","Winmart","SuperSports","Giga Mall (SenseCity)"],
@@ -1622,7 +1624,7 @@ function effSharedMax(card,ct){const mt=memberTier(card);if(mt)return mt.max;if(
 // nên app báo có cashback trong khi thực tế là 0 — và con số sai đó bị archive vĩnh viễn.
 // Chi tiêu "lĩnh vực khác" (MB JCB Ultimate từ 09/10/2026): GD thuộc lĩnh vực KHÔNG có trong cashbackCategories của thẻ.
 // Lưu ý: app không phân biệt MCC rủi ro (vận tải/tiền mặt/chứng khoán/cờ bạc) — người dùng tự không nhập các GD đó vào "Khác".
-function otherSpendTotal(card,ct){const cats=new Set((card.cashbackCategories||[]).map(c=>c.category));return Math.max(ct.filter(t=>!cats.has(t.category)&&t.category!=="Risk_MB").reduce((s,t)=>s+t.amount,0),0)}
+function otherSpendTotal(card,ct){const cats=new Set((card.cashbackCategories||[]).map(c=>c.category));return Math.max(ct.filter(t=>!cats.has(t.category)&&!isRiskMb(t)).reduce((s,t)=>s+t.amount,0),0)}
 function minSpendMet(card,ct){
   if(card.minSpend>0&&cycleSpendTotal(card,ct)<card.minSpend)return false;
   if(card.minOtherSpend>0&&otherSpendTotal(card,ct)<card.minOtherSpend)return false;
@@ -1847,7 +1849,8 @@ function cardAlerts(){
 function renderOtherSpendRow(card,ct){
   if(!card.minOtherSpend||card.minOtherSpend<=0)return null;
   const os=otherSpendTotal(card,ct),need=card.minOtherSpend,met=os>=need,pct=Math.min(os/need*100,100);
-  const risk=ct.filter(t=>t.category==="Risk_MB").reduce((a,t)=>a+t.amount,0);
+  const cats0=new Set((card.cashbackCategories||[]).map(c=>c.category));
+  const risk=ct.filter(t=>!cats0.has(t.category)&&isRiskMb(t)).reduce((a,t)=>a+t.amount,0);
   return h("div",{className:"minspend-row "+(met?"met":"unmet")},
     h("div",{className:"minspend-head"},
       h("span",{className:"minspend-label"},"Chi tiêu lĩnh vực khác"),
@@ -1855,7 +1858,7 @@ function renderOtherSpendRow(card,ct){
     h("div",{className:"bar-track"},h("div",{className:"bar-fill",style:{width:pct+"%",background:met?"var(--green)":"var(--warn)",transition:"width .5s cubic-bezier(.4,0,.2,1)"}})),
     h("div",{className:"minspend-sub"},
       (met?"✓ Đã đạt — cashback Bảo hiểm/Y tế/Giáo dục được kích hoạt":`Còn thiếu ${fmtK(Math.max(need-os,0))} chi tiêu lĩnh vực khác để kích hoạt cashback`)
-      +(risk>0?` · Risk_MB ${fmtK(risk)} (không tính)`:"")));
+      +(risk>0?` · GD rủi ro (chuyển tiền, rút tiền, chứng khoán…) ${fmtK(risk)} không tính`:"")));
 }
 function renderMinSpendRow(card,ct){
   if(!card.minSpend||card.minSpend<=0)return null;
@@ -2773,8 +2776,13 @@ function renderAssetsTab(){
   const secTitle=ASSET_TYPE_ICON[sub]+" "+ASSET_TYPE_LABEL[sub]+" — "+fmt(subVND)+NBSP+"₫";
   if(sub==="gold"&&filt.length){
     // Hàng tiêu đề: "Vàng — xxx ₫" bên trái · nút cập nhật giá + thời điểm giá (gọn) bên phải
-    const last=filt.map(a=>a.price_updated_at).filter(Boolean).sort().pop();
-    const lastShort=last?String(last).replace(/^(\d{2}\/\d{2})\/\d{4}\s*/,"$1"+NBSP+"·"+NBSP):"";   // "09/12/2026 14:56" → "09/12 · 14:56"
+    // Ngày hiển thị = lần lấy giá gần nhất (khớp điểm cuối biểu đồ); giá niêm yết của nguồn có thể cũ hơn (BTMH/PNJ chưa đổi giá)
+    const isoOf=v=>{const m=String(v||"").match(/^(\d{2})\/(\d{2})\/(\d{4})(.*)$/);return m?`${m[3]}-${m[2]}-${m[1]}${m[4]}`:String(v||"")};
+    const chk=filt.map(a=>a.price_checked_at||(a.price_hist&&a.price_hist.length?a.price_hist[a.price_hist.length-1].d:"")).filter(Boolean).sort().pop()||"";
+    const src=filt.map(a=>isoOf(a.price_updated_at)).filter(Boolean).sort().pop()||"";
+    const short=v=>v?v.replace(/^\d{4}-(\d{2})-(\d{2})\s*/,(m0,mo,da)=>da+"/"+mo+(v.length>10?NBSP+"·"+NBSP:"")).trim():"";
+    const lastShort=short(chk||src);
+    const srcNote=src&&chk&&src.slice(0,10)!==chk.slice(0,10)?"giá niêm yết "+short(src):"";
     const subCost=filt.reduce((s,a)=>s+assetPurchaseCostVND(a),0),subPl=subVND-subCost;
     w.appendChild(h("div",{className:"ev-section",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
       h("span",{style:{minWidth:0,display:"flex",flexDirection:"column",lineHeight:"1.3"}},
@@ -2784,7 +2792,9 @@ function renderAssetsTab(){
           h("span",{style:{color:"var(--text3)"}}," → "),
           h("span",{style:{color:subPl>=0?"var(--green)":"var(--red)",fontWeight:800}},fmtK(subVND)))),
       h("span",{style:{display:"flex",alignItems:"center",gap:"6px",flex:"0 0 auto"}},
-        lastShort?h("span",{className:"hint",style:{fontSize:"11px",whiteSpace:"nowrap"}},lastShort):null,
+        lastShort?h("span",{className:"hint",title:srcNote?"Lần lấy giá gần nhất · BTMH/PNJ chưa đổi giá từ "+short(src):"Lần lấy giá gần nhất",
+          style:{fontSize:"11px",whiteSpace:"nowrap",display:"flex",flexDirection:"column",alignItems:"flex-end",lineHeight:"1.25"}},
+          h("span",null,lastShort),srcNote?h("span",{style:{fontSize:"10px",opacity:.75}},srcNote):null):null,
         h("button",{className:"chip",title:"Cập nhật giá vàng (PNJ & BTMH, giá mua vào)",
           style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_goldBusy,onClick:()=>updateGoldPrices()},
           _goldBusy?"⏳":"🔄 Giá"))));
@@ -2916,7 +2926,9 @@ async function updateGoldPrices(){
       const np=Math.round(buy*rule.factor*perUnit/1000)*1000,today=toLocalDateStr(new Date());
       // Lịch sử giá theo ngày (1 điểm/ngày, giữ ~2 năm) — dùng cho biểu đồ tài sản Vàng
       const hist=(a.price_hist||[]).filter(x=>x.d!==today).concat({d:today,p:np}).slice(-730);
-      return {...a,current_price:np,price_updated_at:fmtStamp(p.updated),price_rule:rule.label,price_hist:hist};
+      const now=new Date(),chk=toLocalDateStr(now)+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+      // price_updated_at = lúc BTMH/PNJ đổi giá (theo nguồn) · price_checked_at = lúc app/cron lấy giá (ISO, sort được)
+      return {...a,current_price:np,price_updated_at:fmtStamp(p.updated),price_checked_at:chk,price_rule:rule.label,price_hist:hist};
     });
     persist();
     try{const dirty=new Set(JSON.parse(localStorage.getItem("ct7-sync-dirty")||"[]"));dirty.add("ct7-assets");
