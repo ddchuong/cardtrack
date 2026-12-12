@@ -2260,8 +2260,10 @@ function setStmt(cardId,key,patch){
 function outstandingOf(card){
   const cyc=recentCycles(card,2)[1];if(!cyc)return null;
   const r=stmtOf(card,cyc.key);if(r.stmt==null)return null;
+  const bd=(typeof billDueOf==="function")?billDueOf(card,cyc.key):null;   // hạn TT thật từ email sao kê
+  const t0=new Date();t0.setHours(0,0,0,0);
   return{key:cyc.key,stmt:r.stmt,min:r.min,paid:r.paid||0,left:Math.max(r.stmt-(r.paid||0),0),
-    settled:(r.paid||0)>=r.stmt,due:nextDueDate(card),days:daysUntilDue(card)};
+    settled:(r.paid||0)>=r.stmt,due:bd||nextDueDate(card),days:bd?Math.max(0,Math.round((bd-t0)/864e5)):daysUntilDue(card),dueFromEmail:!!bd};
 }
 // ── 4.3 · Hạn mức & tỷ lệ sử dụng ──
 function limitOf(card){const v=(state.limits||{})[card.id];return (v==null||v==="")?null:+v}
@@ -2624,8 +2626,10 @@ function getAutoEvents(){
           title:`PTN + đổi hạng HV: ${c.name} ${c.cardNum||"****"+c.last4}`,
           sub:`Trước ngày charge ${ts.getDate()}/${ts.getMonth()+1} — đóng PTN${c.annualFee?" ~"+fmtK(c.annualFee):""} & chọn lại hạng ở tab Thẻ`,
           cardId:c.id,cardColor:c.color,diff:td});}}
-    const due=nextDueDate(c);if(!due)return;
-    const diff=daysUntilDue(c),dueKey=c.id+"|"+toLocalDateStr(due);
+    // Hạn TT thật từ email sao kê (nếu có, còn hạn) ưu tiên hơn ngày khai báo
+    const _pc=recentCycles(c,2)[1],_bd=(_pc&&typeof billDueOf==="function")?billDueOf(c,_pc.key):null,_t0=new Date();_t0.setHours(0,0,0,0);
+    const due=(_bd&&_bd>=_t0)?_bd:nextDueDate(c);if(!due)return;
+    const diff=(due===_bd)?Math.round((due-_t0)/864e5):daysUntilDue(c),dueKey=c.id+"|"+toLocalDateStr(due);
     if((state.paidDues||[]).includes(dueKey))return;
     if(diff>=0&&diff<=14)evts.push({id:"auto-"+c.id,isAuto:true,dueKey,date:toLocalDateStr(due),title:`Đến hạn: ${c.name} ${c.cardNum||"****"+c.last4}`,sub:`Thanh toán trước ${due.getDate()}/${due.getMonth()+1}`,cardId:c.id,cardColor:c.color,diff});
   });
@@ -7170,7 +7174,44 @@ async function inboxLoad(force){
   finally{_inbox.loading=false;_inbox.fetchedAt=Date.now();
     if((_inbox.items||[]).length!==before||state.sheet==="inbox")render()}
 }
-function inboxMaybeLoad(){if(inboxClient())inboxLoad(false)}
+function inboxMaybeLoad(){if(inboxClient()){inboxLoad(false);billsLoad(false)}}
+// ═══ Sao kê từ email (script Gmail → bảng card_bills) → tự điền Dư nợ / TT tối thiểu của kỳ + hạn TT thật ═══
+// Không ghi đè số đã nhập tay. Chỉ áp sao kê còn hạn (hạn TT ≥ hôm nay) để không báo nợ cũ đã trả. Mỗi sao kê áp 1 lần.
+let _bills={loading:false,fetchedAt:0};
+function billDueMap(){try{return JSON.parse(localStorage.getItem("ct7-bill-due")||"{}")||{}}catch{return {}}}
+function billDueOf(card,key){const v=billDueMap()[card.id+"|"+key];return v?parseLocalDate(v):null}
+async function billsLoad(force){
+  const c=inboxClient();if(!c||_bills.loading)return;
+  if(!force&&Date.now()-_bills.fetchedAt<30*60*1000)return;
+  _bills.loading=true;
+  try{
+    const since=toLocalDateStr(new Date(Date.now()-90*864e5));
+    const r=await c.from("card_bills").select("*").gte("created_at",since).order("created_at",{ascending:true}).limit(300);
+    if(r.error)throw r.error;
+    if(billsApply(r.data||[]))render();
+  }catch(e){/* chưa chạy SQL card_bills → bỏ qua */}
+  finally{_bills.loading=false;_bills.fetchedAt=Date.now()}
+}
+function billsApply(rows){
+  let applied;try{applied=new Set(JSON.parse(localStorage.getItem("ct7-bills-applied")||"[]"))}catch{applied=new Set()}
+  const dueMap=billDueMap(),today=toLocalDateStr(new Date());let changed=0;
+  rows.forEach(b=>{
+    if(!b||!b.id||applied.has(b.id))return;
+    applied.add(b.id);
+    if(b.due_date&&b.due_date<today)return;                       // sao kê đã quá hạn → không điền (tránh báo nợ đã trả)
+    const cs=inboxCardsFor(b.card_last4,String(b.bank||"")),card=cs.length===1?cs[0]:null;if(!card)return;
+    // Kỳ = kỳ liền TRƯỚC kỳ chứa hạn TT (đúng kỳ mà mục "Tổng phải trả" xét trong lúc chờ đến hạn; cả thẻ tính theo tháng lịch)
+    const ref=b.due_date?cycleStart(card,parseLocalDate(b.due_date)):parseLocalDate(b.stmt_date);
+    ref.setDate(ref.getDate()-1);
+    const key=cycleKey(card,ref),cur=stmtOf(card,key),patch={};
+    if(cur.stmt==null&&b.stmt_amount!=null)patch.stmt=+b.stmt_amount;
+    if(cur.min==null&&b.min_due!=null)patch.min=+b.min_due;
+    if(Object.keys(patch).length){setStmt(card.id,key,patch);changed++}
+    if(b.due_date){dueMap[card.id+"|"+key]=b.due_date;changed++}
+  });
+  try{localStorage.setItem("ct7-bills-applied",JSON.stringify([...applied].slice(-500)));localStorage.setItem("ct7-bill-due",JSON.stringify(dueMap))}catch{}
+  return changed>0;
+}
 try{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")inboxMaybeLoad()})}catch{}
 
 // Làm sạch tên shop trong email: "VNM HO CHI MINH PLX_SAI GON_CH19" → "PLX SAI GON CH19"
@@ -7243,6 +7284,12 @@ async function inboxDecide(it,accept){
       const al=it.merchant&&it.merchant.trim().toLowerCase()!==newTx.shop.toLowerCase()?[it.merchant.trim()]:null;
       ctRef.addShop({name:newTx.shop,mcc:it.mcc,category:newTx.category,aliases:al}).then(r=>{
         if(r&&r.ok)showToast(`✓ Đã thêm shop "${newTx.shop}" (MCC ${it.mcc}) vào kho`)}).catch(()=>{});
+    }
+    // Anh sửa tên shop thành shop CÓ SẴN trong kho (vd "NL-ALEPAY BVB" → "Bảo Việt") → lưu tên trong email làm tên phụ, lần sau tự khớp
+    else if(window.ctRef&&ctRef.shopByName&&ctRef.addAlias&&it.merchant&&!/^grab$/i.test(newTx.shop)){
+      const raw=String(it.merchant).trim(),sh=ctRef.shopByName(newTx.shop);
+      if(sh&&sh.id&&raw&&raw.toLowerCase()!==String(sh.name).toLowerCase()){const m0=inboxMatchShop(raw);
+        if(!m0||m0.name!==sh.name)ctRef.addAlias(sh.id,raw).then(r=>{if(r&&r.ok)showToast(`✓ Lần sau "${raw}" sẽ tự nhận là ${sh.name}`)}).catch(()=>{})}
     }
   }
   _inbox.items=(_inbox.items||[]).filter(x=>x.id!==it.id);delete _inbox.edit[it.id];render();
