@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612141055';</script>
+<script>window.CT_BUILD='v202612141125';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -1656,8 +1656,39 @@ function isCardExcluded(card,tx){
   if(!Array.isArray(card.excludeMcc)||!card.excludeMcc.length)return false;
   const m=txMcc(tx);return !!m&&card.excludeMcc.map(String).includes(m);
 }
+// ═══ Hết ngân sách / kết thúc kỳ KM (promo_feed kind 'budget_out', script Gmail đọc trang KM của bank) ═══
+// Lưu localStorage "ct7-budget-out" để dùng offline; bộ nhớ đệm theo thẻ cho nhanh (gọi trong vòng tính CB).
+let _boCache=null;
+function _boAll(){if(_boCache)return _boCache;try{_boCache=JSON.parse(localStorage.getItem("ct7-budget-out")||"[]")||[]}catch{_boCache=[]}return _boCache}
+function _boOf(cardId){return _boAll().filter(b=>b.card_id===cardId)}
+function budgetOutHit(card,tx){const d=tx&&tx.date;if(!d)return false;return _boOf(card.id).some(b=>d>=b.start_date&&d<=b.end_date)}
+async function budgetOutLoad(){
+  const c=docsClient();if(!c)return;
+  try{
+    const since=toLocalDateStr(new Date(Date.now()-120*864e5));
+    const r=await c.from("promo_feed").select("id,card_id,bank,title,source_url,start_date,end_date").eq("kind","budget_out").gte("end_date",since).limit(200);
+    if(r.error)throw r.error;
+    const rows=(r.data||[]).filter(x=>x.card_id&&x.start_date&&x.end_date),js=JSON.stringify(rows);
+    if(js!==localStorage.getItem("ct7-budget-out")){localStorage.setItem("ct7-budget-out",js);_boCache=null;render()}
+  }catch(e){/* chưa chạy SQL budget_out → bỏ qua */}
+}
+function budgetOutSection(){
+  const lim=toLocalDateStr(new Date(Date.now()-35*864e5));
+  const list=_boAll().filter(b=>state.selectedCardIds.includes(b.card_id)&&b.end_date>=lim).sort((a,b)=>b.start_date.localeCompare(a.start_date));
+  if(!list.length)return null;
+  const box=h("div",{className:"alert-box"});
+  list.slice(0,5).forEach(b=>{const card=ALL_CARDS.find(c=>c.id===b.card_id),today=toLocalDateStr(new Date());
+    const now=b.start_date<=today&&today<=b.end_date;
+    box.appendChild(h("a",{className:"alert-row",href:b.source_url||"#",target:"_blank",rel:"noopener",style:{textDecoration:"none",color:"inherit"}},
+      h("span",{className:"alert-ic"},"⛔"),
+      h("span",null,h("b",null,card?card.name:b.card_id),
+        `: ${now?"ĐANG ":""}hết ngân sách KM — GD ${fmtDateVi(b.start_date)} → ${fmtDateVi(b.end_date)} không được hoàn`+(now?" (đừng dùng thẻ này cho tới hết kỳ)":""))));
+  });
+  return box;
+}
 function eligibleTxns(card,ct){
   let r=card.minTxnAmount?ct.filter(tx=>Math.abs(tx.amount)>=card.minTxnAmount):ct;
+  if(_boOf(card.id).length)r=r.filter(tx=>!budgetOutHit(card,tx));   // hết ngân sách KM (promo_feed budget_out) → GD trong khoảng đó không được hoàn
   if(Array.isArray(card.excludeMcc)&&card.excludeMcc.length)r=r.filter(tx=>!isCardExcluded(card,tx));  // GD thuộc MCC loại trừ → không tính CB
   return r;
 }
@@ -6276,7 +6307,7 @@ function renderAlertsTab(){
   const insOutT=insOutstanding(),recMonT=recMonthlyTotal();
 
   const cardAlertsCount=cardAlerts().length+utilHotCards().length;
-  if(!all.length&&!owedList.length&&!afSoonList.length&&!insList.length&&!recList.length&&!promoSec&&!cardAlertsCount){
+  if(!all.length&&!owedList.length&&!afSoonList.length&&!insList.length&&!recList.length&&!promoSec&&!cardAlertsCount&&!budgetOutSection()){
     w.appendChild(h("div",{className:"es"},
       h("div",{className:"es-ic"},"🎉"),
       h("div",{className:"es-t"},"Không có gì cần nhắc"),
@@ -6310,6 +6341,13 @@ function renderAlertsTab(){
   if(cardAlertsBlk){
     w.appendChild(h("div",{className:"ev-section"},"⚠️ Cảnh báo thẻ"));
     w.appendChild(cardAlertsBlk);
+  }
+
+  // ── Hết ngân sách KM ──
+  const boSec=budgetOutSection();
+  if(boSec){
+    w.appendChild(h("div",{className:"ev-section"},"⛔ Hết ngân sách khuyến mại"));
+    w.appendChild(boSec);
   }
 
   // ── Ưu đãi sắp hết hạn (4.13) ──
@@ -7174,7 +7212,8 @@ async function inboxLoad(force){
   finally{_inbox.loading=false;_inbox.fetchedAt=Date.now();
     if((_inbox.items||[]).length!==before||state.sheet==="inbox")render()}
 }
-function inboxMaybeLoad(){if(inboxClient()){inboxLoad(false);billsLoad(false)}}
+function inboxMaybeLoad(){if(inboxClient()){inboxLoad(false);billsLoad(false);if(!_boLoadedAt||Date.now()-_boLoadedAt>30*60*1000){_boLoadedAt=Date.now();budgetOutLoad()}}}
+var _boLoadedAt=0;
 // ═══ Sao kê từ email (script Gmail → bảng card_bills) → tự điền Dư nợ / TT tối thiểu của kỳ + hạn TT thật ═══
 // Không ghi đè số đã nhập tay. Chỉ áp sao kê còn hạn (hạn TT ≥ hôm nay) để không báo nợ cũ đã trả. Mỗi sao kê áp 1 lần.
 let _bills={loading:false,fetchedAt:0};
@@ -7538,6 +7577,8 @@ function rateRowStatus(rt,cats){
   const st={rate:Number(rt.rate_pct)||0,tracked:false,exhausted:false,rem:null,note:""};
   if(!card)return st;
   st.tracked=state.selectedCardIds.includes(card.id);
+  {const td=toLocalDateStr(new Date()),bo=_boOf(card.id).find(b=>td>=b.start_date&&td<=b.end_date);
+   if(bo){st.exhausted=true;st.rem=0;st.note="hết ngân sách KM tới "+fmtDateVi(bo.end_date);return st}}
   const cat=(cats||[]).find(c=>(card.cashbackCategories||[]).some(x=>x.category===c));
   if(!cat)return st;
   const cb=card.cashbackCategories.find(x=>x.category===cat),ct=getCycleTxns(card);
