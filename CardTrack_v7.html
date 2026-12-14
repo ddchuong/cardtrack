@@ -191,6 +191,8 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 .cat-filter.scroll-x{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
 .cat-filter.scroll-x::-webkit-scrollbar{display:none}
 .cat-filter.scroll-x>.chip{flex:0 0 auto}
+/* Máy tính (chuột): không vuốt ngang được → xuống dòng để thấy đủ lĩnh vực */
+@media (hover:hover) and (pointer:fine){.cat-filter.scroll-x{flex-wrap:wrap;overflow-x:visible}}
 
 /* Shop */
 .shop-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:var(--radius);padding:12px;margin-bottom:7px;box-shadow:var(--shadow);transition:all .3s}
@@ -4836,6 +4838,12 @@ function splitWhyZero(card,ct0,cat,date,total){
   if(d&&Array.isArray(d.onlyMcc))return `${cat} chỉ nhận MCC ${d.onlyMcc.join("/")}`;
   return `${ky} đã hết trần hoàn`;
 }
+// Lĩnh vực của 1 MCC: theo lĩnh vực các shop cùng MCC trong kho + bảng MCC chuẩn (mccCatCandidates); không có → "Khác" (giống Tra MCC)
+function splMccCats(mcc){
+  let sc=[];try{sc=((window.ctRef&&ctRef.getShops())||[]).filter(s=>String(s.mcc)===mcc).map(s=>s.category)}catch{}
+  const c=mccCatCandidates(mcc,sc);return c.length?c:["Khác"];
+}
+function splMccCat(mcc,cats){return splMccCats(mcc).find(c=>cats.includes(c))||null}
 function splitBranch(cards){
   const w=h("div",null);
   w.appendChild(h("p",{className:"hint",style:{marginTop:"0"}},"Chia 1 khoản chi lớn (học phí, bảo hiểm, đồ điện máy…) ra nhiều lần quẹt trên các thẻ để được hoàn nhiều nhất."));
@@ -4859,8 +4867,16 @@ function splitBranch(cards){
   w.appendChild(nw);
   // MCC (tuỳ chọn)
   const mccIn=h("input",{type:"text",inputmode:"numeric",maxlength:"4",className:"input",id:"spl-mcc",placeholder:"VD: 8220 (để trống nếu chưa biết)",value:_spl.mcc,
-    onInput:e=>{_spl.mcc=e.target.value.replace(/[^\d]/g,"").slice(0,4);e.target.value=_spl.mcc;_spl.res=null}});
+    onInput:e=>{_spl.mcc=e.target.value.replace(/[^\d]/g,"").slice(0,4);e.target.value=_spl.mcc;_spl.res=null;
+      // Đủ 4 số → tự chọn lĩnh vực theo MCC (giống Tra MCC), tránh tính theo lĩnh vực mặc định (Giáo dục) sai MCC
+      if(_spl.mcc.length===4){const c=splMccCat(_spl.mcc,cats);if(c&&c!==_spl.cat){_spl.cat=c;render();setTimeout(()=>{const el=document.getElementById("spl-mcc");if(el){el.focus();try{el.setSelectionRange(4,4)}catch{}}},0)}}}});
   w.appendChild(h("div",{className:"fg",style:{marginTop:"10px"}},h("label",{className:"lbl",htmlFor:"spl-mcc"},"MCC của nơi quẹt (nếu biết)"),mccIn));
+  if(_spl.mcc.length===4){
+    const mc=splMccCats(_spl.mcc);
+    if(mc.length&&!mc.includes(_spl.cat))w.appendChild(h("p",{className:"hint",style:{color:"var(--warn)",marginTop:"4px"}},
+      `⚠ MCC ${_spl.mcc} thuộc lĩnh vực ${mc.join(" / ")}, không phải ${_spl.cat} — kết quả có thể không đúng thể lệ thẻ.`));
+    else if(mc.length)w.appendChild(h("p",{className:"hint",style:{marginTop:"4px"}},`MCC ${_spl.mcc} → lĩnh vực ${mc.join(" / ")}`));
+  }
   // Ngày quẹt — quyết định kỳ sao kê, KM theo ngày (T6–CN…) và đợt KM đang chạy
   const today=toLocalDateStr(new Date());
   if(!_spl.date||_spl.date<today)_spl.date=today;
@@ -4909,7 +4925,7 @@ function splitBranch(cards){
     });
     w.appendChild(ol);
     // ── Chi tiết option đang chọn ──
-    const box=h("div",{style:{border:"1px solid var(--border2)",borderRadius:"12px",padding:"12px",background:"var(--card-bg)"}});
+    const box=h("div",{style:{border:"1px solid var(--accentBorder)",borderRadius:"12px",padding:"12px",marginTop:"4px",background:"color-mix(in srgb,var(--accent) 10%,var(--bg2))"}});   // nền xanh nhạt để tách khỏi danh sách option
     box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"8px"}},
       h("b",null,`Chi tiết Option ${sel+1}`),
       h("span",{style:{color:"var(--green)",fontWeight:800,fontSize:"16px"}},"+"+money(o.v))));
