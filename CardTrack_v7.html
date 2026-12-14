@@ -1673,7 +1673,8 @@ async function budgetOutLoad(){
   }catch(e){/* chưa chạy SQL budget_out → bỏ qua */}
 }
 function budgetOutSection(){
-  const lim=toLocalDateStr(new Date(Date.now()-35*864e5));
+  // Chỉ hiện thông báo đang hiệu lực / sắp tới; hết kỳ (end_date < hôm nay) thì ẩn — CB các ngày đó vẫn tính = 0 (budgetOutHit)
+  const lim=toLocalDateStr(new Date());
   const list=_boAll().filter(b=>state.selectedCardIds.includes(b.card_id)&&b.end_date>=lim).sort((a,b)=>b.start_date.localeCompare(a.start_date));
   if(!list.length)return null;
   const box=h("div",{className:"alert-box"});
