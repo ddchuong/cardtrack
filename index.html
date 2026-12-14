@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612121832';</script>
+<script>window.CT_BUILD='v202612141055';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -7574,6 +7574,21 @@ function renderRateRows(out,rates,cats,pad,limit){
   });
 }
 
+// Bảng ref_card_mcc_rates (cloud) có thể thiếu thẻ (vd TCB Spark 5411 bị xoá khi rà soát 08/12) → bổ sung thẻ có
+// LĨNH VỰC khớp MCC (theo onlyMcc / excludeMcc của thẻ) để danh sách gợi ý khớp với màn chi tiết thẻ.
+function mccRatesPlusCards(mcc,rates,cats){
+  const have=new Set(rates.map(r=>r.card_id)),extra=[];
+  ALL_CARDS.forEach(c=>{
+    if(!c||have.has(c.id)||(c.excludeMcc||[]).includes(mcc))return;
+    let ct=[];try{ct=getCycleTxns(c)}catch{}
+    const rt=x=>{try{return effRate(c,ct,x)||0}catch{return x.rate||0}};   // rate thật (bậc/KM), vd TCB Spark khai báo 0 nhưng thực 6%
+    const cb=(c.cashbackCategories||[]).filter(x=>cats.includes(x.category)&&(!x.onlyMcc||x.onlyMcc.includes(mcc)))
+      .map(x=>({x,r:rt(x)})).sort((a,b)=>b.r-a.r)[0];
+    if(!cb||!(cb.r>0))return;
+    extra.push({card_id:c.id,mcc,rate_pct:Math.round(cb.r*10000)/100,cap_month:cb.x.maxCashback||null,notes:"theo lĩnh vực "+cb.x.category});
+  });
+  return rates.concat(extra);
+}
 function renderMccOut(out,q){
   out.innerHTML="";
   const r=window.ctRef;if(!r)return;
@@ -7583,7 +7598,7 @@ function renderMccOut(out,q){
   const allShops=r.getShops(),allCards=r.getCards();
   if(isNumeric){
     const shops=allShops.filter(s=>s.mcc===q);
-    const rates=r.cardsForMcc(q);
+    const rates=mccRatesPlusCards(q,r.cardsForMcc(q),mccCatCandidates(q,shops.map(s=>s.category)));
     out.appendChild(h("p",null,h("strong",null,"MCC "+q)));
     if(window.RISK_MB_MCC&&RISK_MB_MCC[q]){
       out.appendChild(h("div",{style:{margin:"6px 0",padding:"8px 10px",borderRadius:"8px",background:"var(--warnBg)",color:"var(--warn)",border:"1px solid var(--warnBorder)",fontSize:"13px"}},
@@ -7609,12 +7624,12 @@ function renderMccOut(out,q){
     const shops=shopFilterRank(q,allShops,s=>[s.name,...(s.aliases||[])]);
     if(!shops.length){out.appendChild(h("p",{className:"hint"},"Không tìm thấy shop khớp \""+q+"\"."));return}
     shops.slice(0,10).forEach(s=>{
-      const rates=r.cardsForMcc(s.mcc);
+      const rates=mccRatesPlusCards(s.mcc,r.cardsForMcc(s.mcc),mccCatCandidates(s.mcc,[s.category]));
       out.appendChild(h("p",{style:{marginTop:"8px"}},
         h("strong",null,s.name),
         h("span",{className:"hint"}," — MCC "+s.mcc+(s.category?" · "+s.category:""))));
       if(rates.length){
-        renderRateRows(out,rates,mccCatCandidates(s.mcc,[s.category]),"12px",8);
+        renderRateRows(out,rates,mccCatCandidates(s.mcc,[s.category]),"12px",12);
       }else{
         out.appendChild(h("p",{className:"hint",style:{paddingLeft:"12px"}},"chưa có thẻ cashback"));
       }
