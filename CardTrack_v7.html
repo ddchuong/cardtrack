@@ -7256,13 +7256,14 @@ async function billsLoad(force){
   finally{_bills.loading=false;_bills.fetchedAt=Date.now()}
 }
 function billsApply(rows){
-  let applied;try{applied=new Set(JSON.parse(localStorage.getItem("ct7-bills-applied")||"[]"))}catch{applied=new Set()}
+  let applied;try{applied=new Set(JSON.parse(localStorage.getItem("ct7-bills-applied2")||"[]"))}catch{applied=new Set()}
   const dueMap=billDueMap(),today=toLocalDateStr(new Date());let changed=0;
   rows.forEach(b=>{
     if(!b||!b.id||applied.has(b.id))return;
-    applied.add(b.id);
-    if(b.due_date&&b.due_date<today)return;                       // sao kê đã quá hạn → không điền (tránh báo nợ đã trả)
+    if(b.due_date&&b.due_date<today){applied.add(b.id);return}   // sao kê đã quá hạn → không điền (tránh báo nợ đã trả)
+    // Chưa khớp được thẻ (vd bản app cũ chưa biết bank này) → KHÔNG đánh dấu đã áp, lần tải sau thử lại
     const cs=inboxCardsFor(b.card_last4,String(b.bank||"")),card=cs.length===1?cs[0]:null;if(!card)return;
+    applied.add(b.id);
     // Kỳ = kỳ liền TRƯỚC kỳ chứa hạn TT (đúng kỳ mà mục "Tổng phải trả" xét trong lúc chờ đến hạn; cả thẻ tính theo tháng lịch)
     const ref=b.due_date?cycleStart(card,parseLocalDate(b.due_date)):parseLocalDate(b.stmt_date);
     ref.setDate(ref.getDate()-1);
@@ -7272,7 +7273,7 @@ function billsApply(rows){
     if(Object.keys(patch).length){setStmt(card.id,key,patch);changed++}
     if(b.due_date){dueMap[card.id+"|"+key]=b.due_date;changed++}
   });
-  try{localStorage.setItem("ct7-bills-applied",JSON.stringify([...applied].slice(-500)));localStorage.setItem("ct7-bill-due",JSON.stringify(dueMap))}catch{}
+  try{localStorage.setItem("ct7-bills-applied2",JSON.stringify([...applied].slice(-500)));localStorage.setItem("ct7-bill-due",JSON.stringify(dueMap))}catch{}
   return changed>0;
 }
 try{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")inboxMaybeLoad()})}catch{}
