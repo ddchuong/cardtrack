@@ -2291,8 +2291,15 @@ function setStmt(cardId,key,patch){
   m[cardId]=c;state.stmts=m;persist();
 }
 // Dư nợ sao kê chưa trả của kỳ đã chốt gần nhất (kỳ trước kỳ đang chạy)
+// Kỳ sao kê đang chờ thanh toán: thường là kỳ trước; thẻ tính theo tháng lịch (calendarMonth, vd VietinBank) mà sao kê
+// email đã về trong tháng này (chốt ngày 9, hạn tháng sau) thì bill được ghi vào kỳ HIỆN TẠI → lấy kỳ đó.
+function stmtCycleOf(card){
+  const cs=recentCycles(card,2),cur=cs[0];
+  if(cur&&cs[1]&&billDueOf(card,cur.key)&&stmtOf(card,cur.key).stmt!=null)return cur;
+  return cs[1]||null;
+}
 function outstandingOf(card){
-  const cyc=recentCycles(card,2)[1];if(!cyc)return null;
+  const cyc=stmtCycleOf(card);if(!cyc)return null;
   const r=stmtOf(card,cyc.key);if(r.stmt==null)return null;
   const bd=(typeof billDueOf==="function")?billDueOf(card,cyc.key):null;   // hạn TT thật từ email sao kê
   const t0=new Date();t0.setHours(0,0,0,0);
@@ -2661,7 +2668,7 @@ function getAutoEvents(){
           sub:`Trước ngày charge ${ts.getDate()}/${ts.getMonth()+1} — đóng PTN${c.annualFee?" ~"+fmtK(c.annualFee):""} & chọn lại hạng ở tab Thẻ`,
           cardId:c.id,cardColor:c.color,diff:td});}}
     // Hạn TT thật từ email sao kê (nếu có, còn hạn) ưu tiên hơn ngày khai báo
-    const _pc=recentCycles(c,2)[1],_bd=(_pc&&typeof billDueOf==="function")?billDueOf(c,_pc.key):null,_t0=new Date();_t0.setHours(0,0,0,0);
+    const _pc=stmtCycleOf(c),_bd=(_pc&&typeof billDueOf==="function")?billDueOf(c,_pc.key):null,_t0=new Date();_t0.setHours(0,0,0,0);
     const due=(_bd&&_bd>=_t0)?_bd:nextDueDate(c);if(!due)return;
     const diff=(due===_bd)?Math.round((due-_t0)/864e5):daysUntilDue(c),dueKey=c.id+"|"+toLocalDateStr(due);
     if((state.paidDues||[]).includes(dueKey))return;
