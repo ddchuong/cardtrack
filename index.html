@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612151331';</script>
+<script>window.CT_BUILD='v202612171739';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -3912,7 +3912,27 @@ function shopsForCategory(cat){
   const byKey=new Map();cloud.forEach(x=>[x.name,...(x.aliases||[])].forEach(a=>{const k=shopKeyC(a);if(k&&!byKey.has(k))byKey.set(k,x)}));
   (SHOP_SUGGESTIONS[cat]||[]).forEach(n=>{const c=byKey.get(shopKeyC(n));c?add(c.name,[n,...(c.aliases||[])]):add(n)});
   cloud.forEach(x=>{if(nc(x.category)===want)add(x.name,x.aliases||[])});
-  return out.sort((a,b)=>String(a).localeCompare(String(b),"vi"));
+  // Shop anh hay nhập tay ở lĩnh vực này (≥2 lần) mà chưa có trong kho → cũng gợi ý
+  const use=shopUsage();
+  use.byCat.forEach((v,k)=>{if(v.cat===want&&v.n>=2)add(v.name)});
+  // Sắp xếp theo mức độ dùng: số lần dùng 6 tháng gần nhất → lần dùng gần nhất → ABC
+  const stat=name=>{let n=0,last="";[name,...shopAliasesOf(name)].map(shopKeyC).filter(Boolean).forEach(k=>{const u=use.byKey.get(k);if(u){n+=u.n;if(u.last>last)last=u.last}});return {n,last}};
+  const st=new Map(out.map(x=>[x,stat(x)]));
+  return out.sort((a,b)=>{const A=st.get(a),B=st.get(b);return (B.n-A.n)||(B.last>A.last?1:B.last<A.last?-1:0)||String(a).localeCompare(String(b),"vi")});
+}
+// Thống kê shop đã dùng (GD kỳ này + lưu trữ, 6 tháng gần nhất) — cache theo số GD để không tính lại mỗi lần gõ
+let _shopUse={sig:"",byKey:new Map(),byCat:new Map()};
+function shopUsage(){
+  const tx=[...(state.transactions||[]),...(state.txnArchive||[])];
+  const sig=tx.length+"|"+(tx[0]&&tx[0].id||"");
+  if(_shopUse.sig===sig)return _shopUse;
+  const from=toLocalDateStr(new Date(Date.now()-183*864e5));
+  const nc=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/\s+/g," ").trim().toLowerCase();
+  const byKey=new Map(),byCat=new Map();
+  tx.forEach(t=>{if(!t||!t.shop||(t.date||"")<from||isRefund(t))return;const k=shopKeyC(t.shop);if(!k)return;
+    const u=byKey.get(k)||{n:0,last:""};u.n++;if((t.date||"")>u.last)u.last=t.date;byKey.set(k,u);
+    const ck=k+"|"+nc(t.category);const c=byCat.get(ck)||{name:t.shop,cat:nc(t.category),n:0};c.n++;byCat.set(ck,c)});
+  _shopUse={sig,byKey,byCat};return _shopUse;
 }
 function shopSuggestNodes(){
   const all=shopsForCategory(state.addCategory);
