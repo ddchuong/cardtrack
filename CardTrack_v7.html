@@ -1283,7 +1283,7 @@ const SHOP_SUGGESTIONS={
 const SHOP_CARD_MAP=[
   // ── Siêu thị ──
   {shop:"AnNam",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"BHX",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"BHX",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["Bách Hóa Xanh","Bach Hoa Xanh","BachHoaXanh"]},
   {shop:"BigC",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   {shop:"Coop",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   {shop:"Emart",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
@@ -3929,9 +3929,12 @@ function shopUsage(){
   const from=toLocalDateStr(new Date(Date.now()-183*864e5));
   const nc=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/\s+/g," ").trim().toLowerCase();
   const byKey=new Map(),byCat=new Map();
-  tx.forEach(t=>{if(!t||!t.shop||(t.date||"")<from||isRefund(t))return;const k=shopKeyC(t.shop);if(!k)return;
+  // Quy về tên trong kho nếu khớp tên/tên gọi khác (vd "Bách Hóa Xanh" → BHX) để đếm chung 1 shop
+  const canon=n=>{try{const r=window.ctRef&&ctRef.shopByName?ctRef.shopByName(n):null;if(r&&r.name)return r.name}catch{}
+    const k=shopKeyC(n),hit=SHOP_CARD_MAP.find(x=>[x.shop,...(x.aliases||[])].some(a=>shopKeyC(a)===k));return hit?hit.shop:n};
+  tx.forEach(t=>{if(!t||!t.shop||(t.date||"")<from||isRefund(t))return;const nm=canon(t.shop),k=shopKeyC(nm);if(!k)return;
     const u=byKey.get(k)||{n:0,last:""};u.n++;if((t.date||"")>u.last)u.last=t.date;byKey.set(k,u);
-    const ck=k+"|"+nc(t.category);const c=byCat.get(ck)||{name:t.shop,cat:nc(t.category),n:0};c.n++;byCat.set(ck,c)});
+    const ck=k+"|"+nc(t.category);const c=byCat.get(ck)||{name:nm,cat:nc(t.category),n:0};c.n++;byCat.set(ck,c)});
   _shopUse={sig,byKey,byCat};return _shopUse;
 }
 function shopSuggestNodes(){
