@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612171742';</script>
+<script>window.CT_BUILD='v202612180943';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -7344,9 +7344,10 @@ function inboxPickCat(card,shop,emailMcc){
 function inboxSuggest(it){
   if(_inbox.edit[it.id])return _inbox.edit[it.id];
   const cards=inboxCardsFor(it.card_last4,it.bank),card=cards.length===1?cards[0]:null;
-  let shop=inboxMatchShop(it.merchant);
+  const noShop=/chưa rõ shop/i.test(it.merchant||"");   // email UOB không ghi tên shop → để trống cho anh nhập
+  let shop=noShop?null:inboxMatchShop(it.merchant);
   if(/^\d{4}$/.test(it.mcc||""))shop={...(shop||{name:inboxCleanMerchant(it.merchant),category:""}),mcc:it.mcc};   // MCC ghi trong email (CIMB) ưu tiên
-  const e={cardId:card?card.id:"",shop:shop?shop.name:inboxCleanMerchant(it.merchant)||it.merchant,
+  const e={noShop,cardId:card?card.id:"",shop:noShop?"":(shop?shop.name:inboxCleanMerchant(it.merchant)||it.merchant),
     mcc:/^\d{4}$/.test(it.mcc||"")?it.mcc:(shop&&/^\d{4}$/.test(shop.mcc||"")?shop.mcc:""),category:inboxPickCat(card,shop,it.mcc),emailMcc:/^\d{4}$/.test(it.mcc||""),matchedShop:!!(shop&&shop.category),nCards:cards.length};
   _inbox.edit[it.id]=e;return e;
 }
@@ -7385,7 +7386,7 @@ async function inboxDecide(it,accept){
   catch(err){showToast("⚠ Đã "+(accept?"thêm GD":"bỏ")+" nhưng chưa cập nhật được hộp chờ: "+(err.message||err))}
 }
 async function inboxAcceptAll(){
-  const ok=(_inbox.items||[]).filter(it=>{const e=inboxSuggest(it);return e.cardId&&!inboxDupOf(it,e)});
+  const ok=(_inbox.items||[]).filter(it=>{const e=inboxSuggest(it);return e.cardId&&!inboxDupOf(it,e)&&!(e.noShop&&!e.shop.trim())});   // GD chưa có tên shop (UOB) → để anh tự nhập
   if(!ok.length){showToast("Không có dòng nào đủ điều kiện thêm nhanh");return}
   for(const it of ok)await inboxDecide(it,true);
   showToast(`✓ Đã thêm ${ok.length} giao dịch từ email`);
@@ -7480,7 +7481,7 @@ function renderInboxSheet(app){
     row.appendChild(si);row.appendChild(ct);box.appendChild(row);
     // Dòng 5: ghi chú
     const info=(e.matchedShop?`✓ shop có trong kho${e.mcc?" · MCC "+e.mcc:""}`:(e.emailMcc?`• shop mới · MCC ${e.mcc} (theo email) — sẽ lưu vào kho`:"• shop mới — kiểm tra lĩnh vực"));
-    box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--text3)",marginBottom:"4px"}},info+(!e.nCards?" · ⚠ thẻ không có trong app":"")));
+    box.appendChild(h("div",{style:{fontSize:"12px",color:e.noShop&&!e.shop?"var(--warn)":"var(--text3)",marginBottom:"4px"}},(e.noShop&&!e.shop?"✍️ Email không ghi tên shop — gõ tên shop & chọn lĩnh vực (xem app ngân hàng)":info)+(!e.nCards?" · ⚠ thẻ không có trong app":"")));
     if(dup)box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--warn)",fontWeight:700,marginBottom:"6px"}},
       `⚠ Có thể đã nhập: ${dup.shop} ${money(Math.abs(dup.amount))} · ${fmtDateVi(dup.date)}`));
     // Dòng 6: nút
