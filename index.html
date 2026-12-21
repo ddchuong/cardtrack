@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612180944';</script>
+<script>window.CT_BUILD='v202612210847';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -750,15 +750,6 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 // ═══════════════════════════════════════════
 let ALL_CARDS=[
   // ── SHINHAN ──
-  {id:"shinhan-6864",name:"Shinhan 365",network:"MC",last4:"6864",cardNum:"539463****6864",stmtDay:20,dueDay:4,color:"#004996",
-    cashbackCategories:[
-      {"category":"Siêu thị","rate":0.12,"maxCashback":400000,"maxSpend":3333333,"onlyMcc":["5411"],"label":"Siêu thị (MCC 5411, quẹt POS)"}
-    ],
-    minSpend:3000000,
-    note:"Thể lệ 365 Cashback: Siêu thị MCC 5411 hoàn 12% (vì có thẻ ghi nợ Shinhan Be-SAFE đã kích hoạt; không có chỉ 10%), tối đa 400K/kỳ sao kê, CHỈ quẹt POS (không tính online). Chi tiêu tối thiểu 3tr/kỳ (dưới 3tr chỉ 0,4%). Chi tiêu POS nước ngoài bằng ngoại tệ 3% tối đa 200K/kỳ, không cộng dồn với Siêu thị (app không tính). Mọi chi tiêu khác 0,4% không giới hạn (app không tính). Không tính: rút/ứng tiền, trả góp 0%, thanh toán hoá đơn qua thẻ, phí/lãi. CB trừ vào dư nợ ngay kỳ sao kê.",
-    annualFee:1100000,
-    afNext:"2027-03",
-    afWaive:"110tr/năm"},
 
   // ── SHINHAN MyLife (4 lĩnh vực 10%, tổng max 1.2tr, minSpend 3tr) ──
   {id:"shinhan-2647",name:"Shinhan MyLife",network:"Visa",last4:"2647",cardNum:"420673****2647",stmtDay:20,dueDay:4,color:"#1268B3",
@@ -944,22 +935,6 @@ let ALL_CARDS=[
     afWaive:"100tr/năm (HDBank Gold, CT 01/04/2025–31/03/2027)",
     tierCats:["Online","Ẩm thực"],
     excludeMcc:["4829","6050","6051","6010","6011","6211","6538","7801","7802","7995","9754","6513","7399","5968","5969","4900","4814","4899","9311","7800","9211","9222","9223","6012","5960","7311"]},
-
-  // ── HDB Vietjet Platinum (calendar month, corrected caps) ──
-  {id:"hdb-1541",name:"HDB Vietjet Plat",network:"Visa",last4:"1541",cardNum:"416259****1541",stmtDay:20,dueDay:4,color:"#ED1C24",
-    cashbackCategories:[
-      {"category":"Ẩm thực","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Ăn uống (không gồm fastfood 5814)","onlyMcc":["5811","5812","5813","5921"]},
-      {"category":"Du lịch","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Đại lý du lịch (MCC 4722)","onlyMcc":["4722"]},
-      {"category":"Vé Vietjet","rate":0.1,"maxCashback":500000,"maxSpend":5000000}
-    ],
-    minSpend:0,
-    calendarMonth:true,
-    sharedMaxCashback:300000,
-    sharedCats:["Ẩm thực","Du lịch"],
-    note:"Du lịch (chỉ MCC 4722, không tính vé mua trên web/app Vietjet) & Ăn uống (5811/5812/5813/5921, không gồm 5814) 10%, tối đa 300K/tháng CHUNG. Vé Vietjet mua trên vietjetair.com/app Vietjet (chủ thẻ có tên trên vé) 10% tối đa 500K/tháng riêng. Tháng dương lịch, trả tháng sau, làm tròn xuống bội 10K. Không tính ví điện tử/QR.",
-    annualFee:990000,
-    afNext:"2027-02",
-    afWaive:"180tr/năm (HDBank Platinum, CT 01/04/2025–31/03/2027)"},
 
   // ── Vikki Go (thay Seabank Sea-Easy đã bỏ theo dõi) — không cashback, free PTN trọn đời ──
   {id:"vikki-5977",name:"Vikki Go (T)",network:"MC",last4:"5977",cardNum:"526263****5977",stmtDay:15,dueDay:10,color:"#F04E2A",
@@ -1282,48 +1257,48 @@ const SHOP_SUGGESTIONS={
 
 const SHOP_CARD_MAP=[
   // ── Siêu thị ──
-  {shop:"AnNam",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"BHX",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["Bách Hóa Xanh","Bach Hoa Xanh","BachHoaXanh"]},
-  {shop:"BigC",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"Coop",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"Emart",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"Glam Beautique",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"KingFood",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"MegaM",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"Muji",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"Winmart",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"AnNam",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"BHX",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["Bách Hóa Xanh","Bach Hoa Xanh","BachHoaXanh"]},
+  {shop:"BigC",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"Coop",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"Emart",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"Glam Beautique",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"KingFood",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"MegaM",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"Muji",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"Winmart",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   // Giga Mall: quầy thu ngân chung SENSECITY ra MCC 5411 (vd Skechers, Canifa) → tính như siêu thị, KHÔNG phải thời trang
   // SuperSports Crescent Mall: thanh toán qua PAYOO-SSP… ra MCC 5411 → tính như siêu thị, KHÔNG phải thời trang
-  {shop:"SuperSports",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["Payoo SSP","PAYOO-SSP","Super Sports"]},
-  {shop:"Giga Mall (SenseCity)",category:"Siêu thị",cardIds:["shinhan-6864","shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["SenseCity","Sense City","Skechers Giga","Canifa Giga","Giga Mall"]},
+  {shop:"SuperSports",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["Payoo SSP","PAYOO-SSP","Super Sports"]},
+  {shop:"Giga Mall (SenseCity)",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["SenseCity","Sense City","Skechers Giga","Canifa Giga","Giga Mall"]},
   // ── Ẩm thực ──
-  {shop:"BE AN 1",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Changkangkung",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Clemence",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"BE AN 1",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Changkangkung",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Clemence",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"CoffeeHouse",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Domino",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Golden Gate",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Golden Gate",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"GongCha",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Highlands",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Hoang Yen",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Hokkaido",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Hoang Yen",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Hokkaido",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Katinat",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"KFC",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"KoiThe",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Manwah",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Manwah",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"McDonalds",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Paris Baguette",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Petit Spearl",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Paris Baguette",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Petit Spearl",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"PheLa",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Phuc Long",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Pizza4Ps",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"ShopeeFood",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Pizza4Ps",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"ShopeeFood",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Starbucks",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Takashimaya",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"ThreeOClock",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"TrungNguyen",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"WarningZone",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Wrap n Roll",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","hdb-1541","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"WarningZone",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Wrap n Roll",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   // ── Online ──
   {shop:"Adidas Online",category:"Online",cardIds:["msb-1712","tcb-5166","tcb-7929","tcb-6661","bidv-1768"]},
   {shop:"Hóa đơn (Shopee)",category:"Online",cardIds:["msb-1712","bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
@@ -1378,8 +1353,6 @@ const SHOP_CARD_MAP=[
   // ── Bảo hiểm ──
   {shop:"Bảo Việt",category:"Bảo hiểm",cardIds:["mb-4887","mb-8026","shb-7936","bidv-3761"]},
   {shop:"Manulife",category:"Bảo hiểm",cardIds:["mb-4887","mb-8026","shb-7936","bidv-3761"]},
-  // ── Vé Vietjet ──
-  {shop:"Vietjet",category:"Vé Vietjet",cardIds:["hdb-1541"]},
   // ── Giải trí ──
   {shop:"CGV",category:"Giải trí",cardIds:["shinhan-2647","tcb-6661"]},
   {shop:"Galaxy Cinema",category:"Giải trí",cardIds:["shinhan-2647","tcb-6661"]},
@@ -4394,9 +4367,20 @@ function hmRowBadge(card,ct,ts){
   if(card.tierThreshold&&!tierHi(card,ct))return h("span",{className:"badge badge-muted hm-badge",title:"Chưa lên bậc cao"},"≤ bậc");
   return null;
 }
+// Tiến độ KM "hoàn % trên phần vượt mốc" (p.prog) — dùng ở hàng thẻ Tổng quan (không cache: GD mới thêm phản ánh ngay)
+function progStatus(p){
+  const g=p.prog,ids=promoCardIds(g),ex=(g.excludeMcc||[]).map(String);
+  const spend=Math.max(allTxns().filter(t=>ids.includes(t.cardId)&&t.date>=p.start&&t.date<=p.end&&!t.insId&&!t.recId&&!t.provKey)
+    .filter(t=>{const m=txMcc(t);return !(m&&ex.includes(m))}).reduce((a,t)=>a+t.amount,0),0);
+  return {spend,earned:progEarned(g,spend),max:g.max||0};
+}
 function hmCardRow(card){
   const ct=getCycleTxns(card),ts=ct.reduce((s,t)=>s+t.amount,0);
-  const tc=calcTotalCb(card,ct),maxCb=maxCardCb(card);
+  let tc=calcTotalCb(card,ct),maxCb=maxCardCb(card);
+  // Thẻ không có CB thường (vd UOB PRVI Miles) nhưng đang có KM hoàn % (UOB Chi tiêu hết ý) → thanh tiến độ = tiến độ KM
+  let promoMode=null;
+  if(!(maxCb>0)){const pr=progPromosFor(card,toLocalDateStr(new Date()))[0];
+    if(pr){const st=progStatus(pr);promoMode=pr;tc=st.earned;maxCb=st.max}}
   const pct=maxCb>0?Math.min(tc/maxCb*100,100):0;
   const dl=daysUntilDue(card);
   const dEnd=daysUntilCycleEnd(card);
@@ -4409,9 +4393,9 @@ function hmCardRow(card){
     h("div",{className:"hm-mid"},
       h("div",{className:"hm-name-line"},
         h("span",{className:"hm-name"},`${shortCardName(card)} •${card.last4||(card.cardNum||"").slice(-4)}`),
-        badge),
-      h("div",{className:"bar-track",role:"progressbar","aria-label":`Cashback ${card.name}`,"aria-valuenow":Math.round(tc),"aria-valuemin":0,"aria-valuemax":Math.round(maxCb)},
-        h("div",{className:"bar-fill",style:{width:pct+"%",background:"var(--green)"}}))),
+        promoMode?h("span",{className:"badge badge-muted hm-badge",title:promoMode.title},"🏷 KM"):badge),
+      h("div",{className:"bar-track",role:"progressbar","aria-label":promoMode?`Khuyến mãi ${promoMode.title}`:`Cashback ${card.name}`,"aria-valuenow":Math.round(tc),"aria-valuemin":0,"aria-valuemax":Math.round(maxCb)},
+        h("div",{className:"bar-fill",style:{width:pct+"%",background:promoMode?"var(--accent)":"var(--green)"}}))),
     h("div",{className:"hm-right"},
       h("div",{className:"hm-cb"},fmtTight(tc)),
       h("div",{className:"hm-sk"+(dEnd<=3?" warn":""),title:"Còn bao nhiêu ngày trong kỳ tính cashback (cap/mốc chi tiêu reset khi hết kỳ)"},h("b",null,"Kỳ"),` ${dEnd<=0?"0":dEnd}d`),
