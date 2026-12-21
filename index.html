@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612210920';</script>
+<script>window.CT_BUILD='v202612210954';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2804,6 +2804,9 @@ function renderAssetsTab(){
     const short=v=>v?v.replace(/^\d{4}-(\d{2})-(\d{2})\s*/,(m0,mo,da)=>da+"/"+mo+(v.length>10?NBSP+"·"+NBSP:"")).trim():"";
     const lastShort=short(chk||src);
     const srcNote=src&&chk&&src.slice(0,10)!==chk.slice(0,10)?"giá niêm yết "+short(src):"";
+    // Giá SJC mua vào lấy cùng lúc (asset có lần lấy giá mới nhất)
+    const sjcA=filt.filter(a=>+a.sjc_buy>1e6).sort((a,b)=>String(b.price_checked_at||"").localeCompare(String(a.price_checked_at||"")))[0];
+    const sjcTxt=sjcA?"SJC mua "+fmtK(+sjcA.sjc_buy)+(+sjcA.sjc_sell>1e6?" · bán "+fmtK(+sjcA.sjc_sell):"")+"/chỉ":"";
     const subCost=filt.reduce((s,a)=>s+assetPurchaseCostVND(a),0),subPl=subVND-subCost;
     w.appendChild(h("div",{className:"ev-section",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
       h("span",{style:{minWidth:0,display:"flex",flexDirection:"column",lineHeight:"1.3"}},
@@ -2815,7 +2818,8 @@ function renderAssetsTab(){
       h("span",{style:{display:"flex",alignItems:"center",gap:"6px",flex:"0 0 auto"}},
         lastShort?h("span",{className:"hint",title:srcNote?"Lần lấy giá gần nhất · BTMH/PNJ chưa đổi giá từ "+short(src):"Lần lấy giá gần nhất",
           style:{fontSize:"11px",whiteSpace:"nowrap",display:"flex",flexDirection:"column",alignItems:"flex-end",lineHeight:"1.25"}},
-          h("span",null,lastShort),srcNote?h("span",{style:{fontSize:"10px",opacity:.75}},srcNote):null):null,
+          h("span",null,lastShort),srcNote?h("span",{style:{fontSize:"10px",opacity:.75}},srcNote):null,
+          sjcTxt?h("span",{title:"Giá SJC mua vào / bán ra (theo PNJ, TPHCM) tại lần lấy giá",style:{fontSize:"11px",fontWeight:700,color:"var(--warn)"}},sjcTxt):null):null,
         h("button",{className:"chip",title:"Cập nhật giá vàng (PNJ & BTMH, giá mua vào)",
           style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_goldBusy,onClick:()=>updateGoldPrices()},
           _goldBusy?"⏳":"🔄 Giá"))));
@@ -2951,7 +2955,8 @@ async function updateGoldPrices(){
       const hist=(a.price_hist||[]).filter(x=>x.d!==today).concat({d:today,p:np}).slice(-730);
       const now=new Date(),chk=toLocalDateStr(now)+" "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
       // price_updated_at = lúc BTMH/PNJ đổi giá (theo nguồn) · price_checked_at = lúc app/cron lấy giá (ISO, sort được)
-      return {...a,current_price:np,price_updated_at:fmtStamp(p.updated),price_checked_at:chk,price_rule:rule.label,price_hist:hist};
+      return {...a,current_price:np,price_updated_at:fmtStamp(p.updated),price_checked_at:chk,price_rule:rule.label,price_hist:hist,
+        ...(prices.pnj_sjc&&+prices.pnj_sjc.buy>1e6?{sjc_buy:+prices.pnj_sjc.buy,sjc_sell:+prices.pnj_sjc.sell>1e6?+prices.pnj_sjc.sell:null}:{})};   // giá SJC mua vào (PNJ, TPHCM) lúc lấy giá — hiện ở đầu mục Vàng
     });
     persist();
     try{const dirty=new Set(JSON.parse(localStorage.getItem("ct7-sync-dirty")||"[]"));dirty.add("ct7-assets");
