@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612210847';</script>
+<script>window.CT_BUILD='v202612210916';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -4551,6 +4551,7 @@ function tx2CurrentBranch(w,cards){
   let tSp=0,tCb=0;
   filtered.forEach(tx=>{tSp+=tx.amount;const c=ALL_CARDS.find(x=>x.id===tx.cardId);if(c)tCb+=calcTxnCb(tx,c,txCycleTxns(c,tx))});
   w.appendChild(h("div",{className:"summary-bar"},h("span",null,`Chi ${money(tSp)}`),h("span",{style:{color:"var(--green)",fontWeight:"800"}},`CB +${money(tCb)}`)));
+  {const sf=renderShopfixBtn();if(sf)w.appendChild(sf);}   // 🏷 N shop chưa rõ (tên shop từ email chưa có trong kho)
 
   // 5) Danh sách nhóm theo ngày
   w.appendChild(txnListNode(filtered,{showCard:true,groupByDate:true,emptyText:"// chưa có giao dịch"}));
@@ -7111,6 +7112,7 @@ function stDataBody() {
 function renderSheet(app) {
   if (typeof renderConfirmSheet === "function" && state.sheet === "confirm") return renderConfirmSheet(app);
   if (state.sheet === "inbox") return renderInboxSheet(app);
+  if (state.sheet === "shopfix") return renderShopfixSheet(app);
   if (state.sheet !== "settings") return;
   const close = () => { _stConfirmOff = null; setState({ sheet: null }); };
   app.appendChild(h("div", { className: "sheet-back", "aria-hidden": "true", onClick: close }));
@@ -7352,10 +7354,11 @@ async function inboxDecide(it,accept){
     else if(/^\d{4}$/.test(e.mcc||""))newTx.mcc=e.mcc;
     state.transactions.unshift(newTx);persist();txId=newTx.id;
     // Shop chưa có trong kho + email có MCC → thêm vào kho shop (để lần sau tra MCC / gợi ý thẻ đúng)
-    if(/^\d{4}$/.test(it.mcc||"")&&!e.matchedShop&&window.ctRef&&ctRef.addShop&&!/^grab$/i.test(newTx.shop)){
+    const newMcc=/^\d{4}$/.test(it.mcc||"")?it.mcc:(e.mccManual&&/^\d{4}$/.test(e.mcc||"")?e.mcc:"");
+    if(newMcc&&!e.matchedShop&&window.ctRef&&ctRef.addShop&&!/^grab$/i.test(newTx.shop)&&!sfKnown(newTx.shop)){
       const al=it.merchant&&it.merchant.trim().toLowerCase()!==newTx.shop.toLowerCase()?[it.merchant.trim()]:null;
-      ctRef.addShop({name:newTx.shop,mcc:it.mcc,category:newTx.category,aliases:al}).then(r=>{
-        if(r&&r.ok)showToast(`✓ Đã thêm shop "${newTx.shop}" (MCC ${it.mcc}) vào kho`)}).catch(()=>{});
+      ctRef.addShop({name:newTx.shop,mcc:newMcc,category:newTx.category,aliases:al}).then(r=>{
+        if(r&&r.ok)showToast(`✓ Đã thêm shop "${newTx.shop}" (MCC ${newMcc}) vào kho`)}).catch(()=>{});
     }
     // Anh sửa tên shop thành shop CÓ SẴN trong kho (vd "NL-ALEPAY BVB" → "Bảo Việt") → lưu tên trong email làm tên phụ, lần sau tự khớp
     else if(window.ctRef&&ctRef.shopByName&&ctRef.addAlias&&it.merchant&&!/^grab$/i.test(newTx.shop)){
@@ -7463,6 +7466,14 @@ function renderInboxSheet(app){
     const ct=h("select",{style:{...ctl,flex:"1 1 45%",width:"auto",minWidth:0},onChange:ev=>{e.category=ev.target.value}});
     cats.forEach(c=>ct.appendChild(h("option",{value:c,selected:c===e.category},(CAT_ICONS[c]||"")+" "+c)));
     row.appendChild(si);row.appendChild(ct);box.appendChild(row);
+    // Dòng 4b: MCC (email CIMB có sẵn; ngân hàng khác xem trong app ngân hàng rồi điền)
+    const mrow=h("div",{style:{display:"flex",gap:"6px",alignItems:"center",marginBottom:"6px"}});
+    mrow.appendChild(h("span",{style:{fontSize:"12px",color:"var(--text3)",whiteSpace:"nowrap"}},"MCC"));
+    mrow.appendChild(h("input",{className:"input",type:"text",inputmode:"numeric",maxLength:4,value:e.mcc||"",placeholder:"vd 5812",disabled:!!e.emailMcc,
+      style:{...ctl,width:"90px",flex:"0 0 90px"},onChange:ev=>{const v=ev.target.value.replace(/\D/g,"").slice(0,4);
+        if(v.length===4){e.mcc=v;e.mccManual=true;e.category=inboxPickCat(ALL_CARDS.find(c=>c.id===e.cardId),null,v)}else if(!v){e.mcc="";e.mccManual=false}render()}}));
+    mrow.appendChild(h("span",{style:{fontSize:"11.5px",color:"var(--text3)"}},e.emailMcc?"theo email":(e.mccManual?"anh nhập — lưu cùng shop":"xem trong app ngân hàng (nếu cần)")));
+    box.appendChild(mrow);
     // Dòng 5: ghi chú
     const info=(e.matchedShop?`✓ shop có trong kho${e.mcc?" · MCC "+e.mcc:""}`:(e.emailMcc?`• shop mới · MCC ${e.mcc} (theo email) — sẽ lưu vào kho`:"• shop mới — kiểm tra lĩnh vực"));
     box.appendChild(h("div",{style:{fontSize:"12px",color:e.noShop&&!e.shop?"var(--warn)":"var(--text3)",marginBottom:"4px"}},(e.noShop&&!e.shop?"✍️ Email không ghi tên shop — gõ tên shop & chọn lĩnh vực (xem app ngân hàng)":info)+(!e.nCards?" · ⚠ thẻ không có trong app":"")));
@@ -7508,7 +7519,8 @@ function stInboxBody(){
       const c=inboxClient();try{const r=await c.rpc("create_ingest_token",{p_label:"Gmail script"});if(r.error)throw r.error;
         if(!r.data||!r.data.ok)throw new Error((r.data&&r.data.err)||"không tạo được mã");
         _inbox.newToken=r.data.token;await inboxLoadTokens();render()}catch(e){showToast("⚠ "+(e.message||e))}}},"＋ Tạo mã kết nối"),
-    h("button",{className:"chip",onClick:()=>setState({sheet:"inbox"})},`📥 Chờ duyệt (${(_inbox.items||[]).length})`));
+    h("button",{className:"chip",onClick:()=>setState({sheet:"inbox"})},`📥 Chờ duyệt (${(_inbox.items||[]).length})`),
+    h("button",{className:"chip",onClick:()=>setState({sheet:"shopfix"})},`🏷 Dọn shop chưa rõ (${sfGroups().length})`));
   w.appendChild(btns);
   (_inbox.tokens||[]).forEach(t=>{
     const off=!!t.revoked_at;
@@ -7518,6 +7530,159 @@ function stInboxBody(){
         onOk:async()=>{try{const r=await inboxClient().rpc("revoke_ingest_token",{p_id:t.id});if(r.error)throw r.error;_inbox.newToken="";await inboxLoadTokens()}catch(e){showToast("⚠ "+(e.message||e))}}})},"Thu hồi")));
   });
   return w;
+}
+
+// ═══ DỌN SHOP TỪ EMAIL ("🏷 N shop chưa rõ") ═══
+// GD nhập từ email (src:"email") có tên shop CHƯA có trong kho (ref_shops / SHOP_CARD_MAP) → gom theo tên, cho anh:
+//   • Gán vào shop có sẵn → thêm tên email làm tên gọi khác (alias) + đổi tên mọi GD cũ + MCC/lĩnh vực theo shop
+//   • Tạo shop mới (tên chuẩn, MCC, lĩnh vực) → thêm vào kho (alias = tên email) + đổi tên GD cũ
+//   • Bỏ qua → ẩn khỏi danh sách (lưu trên máy này)
+let _sf={mode:{},q:{},draft:{},busy:false};
+const SF_IGNORE_KEY="ct7-shopfix-ignore";
+function sfIgnored(){try{return new Set(JSON.parse(localStorage.getItem(SF_IGNORE_KEY)||"[]"))}catch{return new Set()}}
+function sfIgnore(key){const s=sfIgnored();s.add(key);try{localStorage.setItem(SF_IGNORE_KEY,JSON.stringify([...s]))}catch{}}
+function sfKnown(name){
+  if(!name)return true;
+  if(/^grab$/i.test(name)||/chưa rõ shop/i.test(name))return true;
+  try{if(window.ctRef&&ctRef.shopByName&&ctRef.shopByName(name))return true}catch{}
+  const k=shopKeyC(name);
+  return SHOP_CARD_MAP.some(s=>[s.shop,...(s.aliases||[])].some(a=>shopKeyC(a)===k));
+}
+// Nhóm các tên shop chưa rõ (GD từ email, 6 tháng gần nhất)
+function sfGroups(){
+  const from=toLocalDateStr(new Date(Date.now()-183*864e5)),ign=sfIgnored(),map=new Map();
+  allTxns().forEach(t=>{
+    if(!t||t.src!=="email"||!t.shop||(t.date||"")<from)return;
+    if(sfKnown(t.shop))return;
+    const k=shopKeyC(t.shop);if(!k||ign.has(k))return;
+    const g=map.get(k)||{key:k,name:t.shop,n:0,total:0,cards:new Set(),cats:new Set(),mccs:new Set(),last:""};
+    g.n++;g.total+=Math.abs(+t.amount||0);g.cards.add(t.cardId);g.cats.add(t.category);if(t.mcc)g.mccs.add(t.mcc);if((t.date||"")>g.last)g.last=t.date;
+    map.set(k,g);
+  });
+  return [...map.values()].sort((a,b)=>b.n-a.n||b.total-a.total);
+}
+// Kho shop để gợi ý / tìm: cloud (có id → thêm alias được) + danh sách gắn sẵn trong app
+function sfPool(){
+  const out=[],seen=new Set();
+  try{(window.ctRef&&ctRef.getShops?ctRef.getShops():[]).forEach(s=>{if(!s||!s.name)return;const k=shopKeyC(s.name);if(seen.has(k))return;seen.add(k);
+    out.push({id:s.id,name:s.name,mcc:s.mcc?String(s.mcc):"",category:s.category||"",texts:[s.name,...(s.aliases||[])]})})}catch{}
+  SHOP_CARD_MAP.forEach(s=>{const k=shopKeyC(s.shop);if(seen.has(k))return;seen.add(k);
+    out.push({id:null,name:s.shop,mcc:(String(s.shop).match(/-(\d{4})$/)||[])[1]||"",category:s.category,texts:[s.shop,...(s.aliases||[])]})});
+  return out;
+}
+function sfSuggest(name,n){
+  const q=[name,inboxCleanMerchant(name)].filter(Boolean);
+  return sfPool().map(p=>({p,s:Math.max(...q.map(x=>shopMatchScore(x,p.texts)))})).filter(o=>o.s>=40)
+    .sort((a,b)=>b.s-a.s).slice(0,n||3).map(o=>o.p);
+}
+function sfSearch(q){if(!q||q.trim().length<2)return [];return shopFilterRank(q,sfPool(),p=>p.texts).slice(0,6)}
+// Áp dụng: đổi tên/MCC/lĩnh vực cho mọi GD có tên thuộc nhóm
+function sfRewrite(g,target){
+  let n=0;
+  const fix=t=>{if(!t||!t.shop||shopKeyC(t.shop)!==g.key)return;
+    t.shop=target.name;
+    if(/^\d{4}$/.test(target.mcc||"")&&!/^\d{4}$/.test(t.mcc||""))t.mcc=target.mcc;
+    const card=ALL_CARDS.find(c=>c.id===t.cardId);
+    const cat=inboxPickCat(card,{category:target.category,mcc:target.mcc},t.mcc);
+    if(cat&&cat!=="Khác")t.category=cat;
+    n++};
+  (state.transactions||[]).forEach(fix);(state.txnArchive||[]).forEach(fix);
+  persist();
+  return n;
+}
+async function sfAssign(g,target){
+  if(_sf.busy)return;_sf.busy=true;
+  try{
+    let note="";
+    if(target.id&&window.ctRef&&ctRef.addAlias){const r=await ctRef.addAlias(target.id,g.name);note=r&&r.ok?" · lần sau tự nhận":" · (chưa lưu được tên gọi khác: "+((r&&r.err)||"lỗi")+")"}
+    const n=sfRewrite(g,target);
+    showToast(`✓ "${g.name}" → ${target.name}: sửa ${n} GD${note}`);
+  }finally{_sf.busy=false;delete _sf.mode[g.key];render()}
+}
+async function sfCreate(g){
+  const d=_sf.draft[g.key]||{};const name=String(d.name||"").trim(),mcc=String(d.mcc||"").trim(),category=d.category||"";
+  if(!name){showToast("Nhập tên shop");return}
+  if(!/^\d{4}$/.test(mcc)){showToast("MCC phải là 4 chữ số (xem trong app ngân hàng)");return}
+  if(!category){showToast("Chọn lĩnh vực");return}
+  if(_sf.busy)return;_sf.busy=true;
+  try{
+    const al=shopKeyC(name)!==g.key?[g.name]:null;
+    const r=window.ctRef&&ctRef.addShop?await ctRef.addShop({name,mcc,category,aliases:al}):{ok:false,err:"Chưa tải được kho shop"};
+    if(!r||!r.ok){showToast("⚠ "+((r&&r.err)||"Không tạo được shop"));return}
+    const n=sfRewrite(g,{name,mcc,category});
+    showToast(`✓ Đã thêm shop "${name}" (MCC ${mcc}) · sửa ${n} GD`);
+    delete _sf.draft[g.key];delete _sf.mode[g.key];
+  }finally{_sf.busy=false;render()}
+}
+function renderShopfixBtn(){
+  const n=sfGroups().length;if(!n)return null;
+  return h("button",{className:"chip",style:{width:"100%",justifyContent:"center",margin:"0 0 10px",minHeight:"38px",fontWeight:700,
+      background:"color-mix(in srgb, var(--warn) 12%, var(--card-bg))",border:"1px solid var(--warn)"},
+    onClick:()=>{buzz(6);setState({sheet:"shopfix"})}},`🏷 ${n} shop chưa rõ — bấm để dọn`);
+}
+function renderShopfixSheet(app){
+  const close=()=>setState({sheet:null});
+  app.appendChild(h("div",{className:"sheet-back","aria-hidden":"true",onClick:close}));
+  const gs=sfGroups();
+  const sh=h("div",{className:"sheet",role:"dialog","aria-modal":"true","aria-label":"Dọn shop chưa rõ",style:{maxHeight:"88vh",overflowY:"auto"}},
+    h("div",{className:"sheet-h"},h("span",{className:"sheet-t"},`🏷 Shop chưa rõ (${gs.length})`),
+      h("button",{className:"sheet-x","aria-label":"Đóng",onClick:close},"✕")));
+  sh.appendChild(h("p",{className:"hint",style:{margin:"0 0 10px"}},"Tên shop từ email chưa có trong kho. Gán vào shop có sẵn (app nhớ tên này cho lần sau) hoặc tạo shop mới kèm MCC — mọi GD cùng tên được sửa luôn."));
+  if(!gs.length){sh.appendChild(h("p",{className:"hint",style:{padding:"8px 0"}},"Không còn shop nào chưa rõ 🎉"));app.appendChild(sh);return}
+  const ctl={fontSize:"14px",padding:"8px 10px",minHeight:"38px",boxSizing:"border-box"};
+  gs.forEach(g=>{
+    const box=h("div",{style:{display:"block",padding:"10px 12px",marginBottom:"10px",borderRadius:"12px",minWidth:0,overflow:"hidden",
+      border:"1px solid color-mix(in srgb, var(--accent) 35%, var(--border2))",background:"color-mix(in srgb, var(--accent) 12%, var(--card-bg))"}});
+    box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"baseline"}},
+      h("span",{className:"mono",style:{fontWeight:800,fontSize:"14px",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},"✉️ "+g.name),
+      h("span",{className:"mono",style:{fontWeight:700,whiteSpace:"nowrap"}},`${g.n} GD · ${fmtK(g.total)}`)));
+    const cardTxt=[...g.cards].map(id=>{const c=ALL_CARDS.find(x=>x.id===id);return c?"••"+c.last4:"?"}).join(", ");
+    box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--text3)",margin:"2px 0 8px"}},
+      `${cardTxt} · ${[...g.cats].join(", ")}${g.mccs.size?" · MCC "+[...g.mccs].join(", "):""} · gần nhất ${fmtDateVi(g.last)}`));
+    // Gợi ý shop có sẵn
+    const sug=sfSuggest(g.name,3);
+    if(sug.length){
+      box.appendChild(h("div",{style:{fontSize:"12px",fontWeight:700,marginBottom:"4px"}},"Có phải là:"));
+      const row=h("div",{style:{display:"flex",flexWrap:"wrap",gap:"6px",marginBottom:"8px"}});
+      sug.forEach(p=>row.appendChild(h("button",{className:"chip",style:{minHeight:"34px"},disabled:_sf.busy,
+        onClick:()=>askConfirm({title:`Gán "${g.name}" là ${p.name}?`,body:`Sửa ${g.n} GD sang tên "${p.name}"${p.mcc?", MCC "+p.mcc:""}${p.category?", lĩnh vực "+p.category:""}. ${p.id?"Lần sau email ghi \""+g.name+"\" sẽ tự nhận là "+p.name+".":""}`,okLabel:"Gán",onOk:()=>sfAssign(g,p)})},
+        "→ "+p.name+(p.mcc?` (${p.mcc})`:""))));
+      box.appendChild(row);
+    }
+    const mode=_sf.mode[g.key];
+    // Tìm shop khác
+    if(mode==="search"){
+      const res=h("div",{style:{display:"flex",flexWrap:"wrap",gap:"6px",margin:"6px 0 8px"}});
+      const fill=q=>{res.innerHTML="";const r=sfSearch(q);
+        if(!r.length){res.appendChild(h("span",{className:"hint"},q&&q.trim().length>=2?"Không thấy — thử tên khác hoặc Tạo shop mới":"Gõ ≥2 ký tự"));return}
+        r.forEach(p=>res.appendChild(h("button",{className:"chip",style:{minHeight:"34px"},
+          onClick:()=>askConfirm({title:`Gán "${g.name}" là ${p.name}?`,body:`Sửa ${g.n} GD sang "${p.name}"${p.mcc?", MCC "+p.mcc:""}.`,okLabel:"Gán",onOk:()=>sfAssign(g,p)})},
+          "→ "+p.name+(p.mcc?` (${p.mcc})`:""))))};
+      const inp=h("input",{className:"input",type:"text",placeholder:"🔎 Tìm shop trong kho…",value:_sf.q[g.key]||"",style:{...ctl,width:"100%"},
+        onInput:e=>{_sf.q[g.key]=e.target.value;fill(e.target.value)}});
+      box.appendChild(inp);box.appendChild(res);fill(_sf.q[g.key]||"");
+    }
+    // Tạo shop mới
+    if(mode==="new"){
+      const d=_sf.draft[g.key]||(_sf.draft[g.key]={name:inboxCleanMerchant(g.name)||g.name,mcc:[...g.mccs][0]||"",category:[...g.cats].find(c=>c&&c!=="Khác")||""});
+      const nm=h("input",{className:"input",type:"text",value:d.name,placeholder:"Tên shop chuẩn",style:{...ctl,width:"100%",marginBottom:"6px"},onInput:e=>{d.name=e.target.value}});
+      const row=h("div",{style:{display:"flex",gap:"6px",marginBottom:"6px"}});
+      const mc=h("input",{className:"input",type:"text",inputmode:"numeric",maxLength:4,value:d.mcc,placeholder:"MCC",style:{...ctl,flex:"0 0 32%",width:"auto",minWidth:0},
+        onInput:e=>{d.mcc=e.target.value.replace(/\D/g,"").slice(0,4);if(e.target.value!==d.mcc)e.target.value=d.mcc;
+          if(d.mcc.length===4&&!d.category){const c=mccCatCandidates(d.mcc,[])[0];if(c){d.category=c;cs.value=c}}}});
+      const cs=h("select",{style:{...ctl,flex:"1 1 auto",width:"auto",minWidth:0},onChange:e=>{d.category=e.target.value}},
+        h("option",{value:""},"— lĩnh vực —"),...CATEGORIES.filter(c=>c!=="Risk_MB").map(c=>h("option",{value:c,selected:c===d.category},(CAT_ICONS[c]||"")+" "+c)));
+      row.appendChild(mc);row.appendChild(cs);box.appendChild(nm);box.appendChild(row);
+      box.appendChild(h("div",{className:"hint",style:{fontSize:"11.5px",marginBottom:"6px"}},"MCC xem trong app ngân hàng (chi tiết giao dịch). Tên email sẽ được lưu làm tên gọi khác."));
+      box.appendChild(h("button",{className:"chip sel",style:{width:"100%",minHeight:"38px",fontWeight:700,justifyContent:"center",marginBottom:"6px"},disabled:_sf.busy,onClick:()=>sfCreate(g)},"💾 Lưu shop mới & sửa GD"));
+    }
+    box.appendChild(h("div",{style:{display:"flex",gap:"6px"}},
+      h("button",{className:"chip"+(mode==="search"?" sel":""),style:{flex:"1",minHeight:"36px",justifyContent:"center"},onClick:()=>{_sf.mode[g.key]=mode==="search"?null:"search";render()}},"🔎 Tìm shop"),
+      h("button",{className:"chip"+(mode==="new"?" sel":""),style:{flex:"1",minHeight:"36px",justifyContent:"center"},onClick:()=>{_sf.mode[g.key]=mode==="new"?null:"new";render()}},"＋ Shop mới"),
+      h("button",{className:"chip",style:{flex:"0 0 auto",minHeight:"36px",justifyContent:"center"},onClick:()=>{sfIgnore(g.key);showToast(`Đã ẩn "${g.name}"`);render()}},"Bỏ qua")));
+    sh.appendChild(box);
+  });
+  app.appendChild(sh);
 }
 
 // Popup "Chi tiêu lĩnh vực khác": MCC loại trừ (lĩnh vực được hoàn + GD rủi ro MB) và GD trong kỳ tính / không tính
