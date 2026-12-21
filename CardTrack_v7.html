@@ -2806,7 +2806,7 @@ function renderAssetsTab(){
     const srcNote=src&&chk&&src.slice(0,10)!==chk.slice(0,10)?"giá niêm yết "+short(src):"";
     // Giá SJC mua vào lấy cùng lúc (asset có lần lấy giá mới nhất)
     const sjcA=filt.filter(a=>+a.sjc_buy>1e6).sort((a,b)=>String(b.price_checked_at||"").localeCompare(String(a.price_checked_at||"")))[0];
-    const sjcTxt=sjcA?"SJC mua "+fmtK(+sjcA.sjc_buy)+(+sjcA.sjc_sell>1e6?" · bán "+fmtK(+sjcA.sjc_sell):"")+"/chỉ":"";
+    const sjcTxt=sjcA?(+sjcA.sjc_sell>1e6?"SJC bán "+fmtK(+sjcA.sjc_sell):"SJC mua "+fmtK(+sjcA.sjc_buy))+"/chỉ":"";   // chỉ hiện giá bán ra (thiếu giá bán thì hiện giá mua)
     const subCost=filt.reduce((s,a)=>s+assetPurchaseCostVND(a),0),subPl=subVND-subCost;
     w.appendChild(h("div",{className:"ev-section",style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px"}},
       h("span",{style:{minWidth:0,display:"flex",flexDirection:"column",lineHeight:"1.3"}},
@@ -2819,7 +2819,7 @@ function renderAssetsTab(){
         lastShort?h("span",{className:"hint",title:srcNote?"Lần lấy giá gần nhất · BTMH/PNJ chưa đổi giá từ "+short(src):"Lần lấy giá gần nhất",
           style:{fontSize:"11px",whiteSpace:"nowrap",display:"flex",flexDirection:"column",alignItems:"flex-end",lineHeight:"1.25"}},
           h("span",null,lastShort),srcNote?h("span",{style:{fontSize:"10px",opacity:.75}},srcNote):null,
-          sjcTxt?h("span",{title:"Giá SJC mua vào / bán ra (theo PNJ, TPHCM) tại lần lấy giá",style:{fontSize:"11px",fontWeight:700,color:"var(--warn)"}},sjcTxt):null):null,
+          sjcTxt?h("span",{title:"Giá SJC bán ra (theo PNJ, TPHCM) tại lần lấy giá",style:{fontSize:"11px",fontWeight:700,color:"var(--warn)"}},sjcTxt):null):null,
         h("button",{className:"chip",title:"Cập nhật giá vàng (PNJ & BTMH, giá mua vào)",
           style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_goldBusy,onClick:()=>updateGoldPrices()},
           _goldBusy?"⏳":"🔄 Giá"))));
