@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612210916';</script>
+<script>window.CT_BUILD='v202612210920';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -1237,7 +1237,7 @@ function isRiskMb(t){return t.category==="Risk_MB"||!!RISK_MB_MCC[txMcc(t)]}
 window.RISK_MB_MCC=RISK_MB_MCC;
 const SHOP_SUGGESTIONS={
   "Siêu thị":["KingFood","TopsMarket","Coop","MegaM","Emart","AnNam","BHX","BigC","Glam Beautique","Muji","Winmart","SuperSports","Giga Mall (SenseCity)"],
-  "Ẩm thực":["ShopeeFood","BE AN 1","Changkangkung","Clemence","CoffeeHouse","Domino","Golden Gate","GongCha","Highlands","Hoang Yen","Hokkaido","Katinat","KFC","KoiThe","Manwah","McDonalds","Paris Baguette","Petit Spearl","PheLa","Phuc Long","Pizza4Ps","Starbucks","Takashimaya","ThreeOClock","TrungNguyen","WarningZone","Wrap n Roll"],
+  "Ẩm thực":["ShopeeFood","BE AN 1","Changkangkung","Artisan","CoffeeHouse","Domino","Golden Gate","GongCha","Highlands","Hoang Yen","Hokkaido","Katinat","KFC","KoiThe","Manwah","McDonalds","Paris Baguette","Petit Spearl","PheLa","Phuc Long","Pizza4Ps","Starbucks","Takashimaya","ThreeOClock","TrungNguyen","WarningZone","Wrap n Roll"],
   "Y tế":["Choray","HaiYen","Pharmacity","TMH SG","Victoria HC","Vinmec","VNVC","YDuoc","Nhà thuốc Á Châu"],
   "Giáo dục":["ReadingQ","SSC"],
   "Nhà sách":["Fahasa","MyKingdom","NS NguyenHue","NS PhuongNam"],
@@ -1274,7 +1274,7 @@ const SHOP_CARD_MAP=[
   // ── Ẩm thực ──
   {shop:"BE AN 1",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Changkangkung",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Clemence",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Artisan",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"],aliases:["Clemence","Clemence (Artisan)","CTY SS F&B"]},
   {shop:"CoffeeHouse",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Domino",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Golden Gate",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
@@ -3251,6 +3251,7 @@ function render(){
   content.scrollTop=targetScroll;
   requestAnimationFrame(()=>{try{syncDocsLayer()}catch(e){console.error("docs",e)}});
   requestAnimationFrame(()=>{try{inboxMaybeLoad()}catch(e){console.error("inbox",e)}});
+  requestAnimationFrame(()=>{try{applyShopRenames()}catch(e){}});
   // iOS Safari đôi khi tự khôi phục scroll sau khi JS chạy → set lại sau khi paint.
   if(viewChanged)requestAnimationFrame(()=>{const c=document.querySelector(".content");if(c)c.scrollTop=targetScroll;});
   if(state.sheet){
@@ -7683,6 +7684,22 @@ function renderShopfixSheet(app){
     sh.appendChild(box);
   });
   app.appendChild(sh);
+}
+
+// ═══ Đổi tên shop hàng loạt trong GD (kể cả GD về sau mới đồng bộ từ máy khác) ═══
+// 21/12/2026: Clemence = CTY SS F&B (tên trên email MSB) → tên chuẩn "Artisan"
+const SHOP_RENAMES=[{to:"Artisan",from:["Clemence","Clemence (Artisan)","CTY SS F&B"]}];
+let _shopRenSig="";
+function applyShopRenames(){
+  try{
+    const tx=state.transactions||[],ar=state.txnArchive||[];
+    const sig=tx.length+"|"+ar.length+"|"+(tx[0]&&tx[0].id||"");
+    if(sig===_shopRenSig)return;_shopRenSig=sig;
+    const map=new Map();SHOP_RENAMES.forEach(r=>r.from.forEach(f=>map.set(shopKeyC(f),r.to)));
+    let n=0;
+    [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const to=map.get(shopKeyC(t.shop));if(to&&t.shop!==to){t.shop=to;n++}}));
+    if(n){persist();console.log("[shop-rename] đổi tên "+n+" GD")}
+  }catch(e){console.error("applyShopRenames",e)}
 }
 
 // Popup "Chi tiêu lĩnh vực khác": MCC loại trừ (lĩnh vực được hoàn + GD rủi ro MB) và GD trong kỳ tính / không tính
