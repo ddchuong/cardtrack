@@ -7079,12 +7079,12 @@ function renderPromoFeedSection(){
   const stamp=_pfAt?`cập nhật lúc ${_pfAt.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}`:"chưa tải lần nào";
   w.appendChild(h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px",marginBottom:"6px"}},
     h("span",{className:"hint"},stamp),
-    h("button",{className:"chip",title:"Xem ưu đãi quét được trong 7 ngày gần nhất, vẫn còn hiệu lực",
+    h("button",{className:"chip",title:"Xem ưu đãi quét được trong 30 ngày gần nhất, vẫn còn hiệu lực",
       style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_pfBusy,onClick:()=>loadPromoFeed()},
       _pfBusy?"⏳":"🔄 Ưu đãi mới")));
   if(_pfCache===null){
     w.appendChild(h("div",{className:"hint",style:{fontSize:"11px",margin:"4px 0 8px"}},
-      "Bấm 🔄 để xem ưu đãi quét được trong 7 ngày gần nhất, vẫn còn hiệu lực."));
+      "Bấm 🔄 để xem ưu đãi quét được trong 30 ngày gần nhất, vẫn còn hiệu lực."));
     return w;
   }
   const ids=new Set(state.selectedCardIds);
@@ -7094,7 +7094,7 @@ function renderPromoFeedSection(){
     w.appendChild(h("div",{className:"es"},
       h("div",{className:"es-ic"},"📰"),
       h("div",{className:"es-t"},"Không có ưu đãi mới"),
-      h("div",{className:"es-s"},"7 ngày gần nhất chưa quét được gì mới.")));
+      h("div",{className:"es-s"},"30 ngày gần nhất chưa quét được ưu đãi nào còn hiệu lực.")));
     return w;
   }
   const row=p=>{
