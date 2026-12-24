@@ -7879,7 +7879,9 @@ function rateRowStatus(rt,cats){
   st.tracked=state.selectedCardIds.includes(card.id);
   {const td=toLocalDateStr(new Date()),bo=_boOf(card.id).find(b=>td>=b.start_date&&td<=b.end_date);
    if(bo){st.exhausted=true;st.rem=0;st.note="hết ngân sách KM tới "+fmtDateVi(bo.end_date);return st}}
-  const cat=(cats||[]).find(c=>(card.cashbackCategories||[]).some(x=>x.category===c));
+  // MCC nằm trong danh sách riêng của thẻ → dùng đúng lĩnh vực đó (vd 5722: chung là "Điện máy", Sacom UNIQ xếp "Siêu thị")
+  const has=c=>(card.cashbackCategories||[]).some(x=>x.category===c),own=cardMccCatMap(card).get(String(rt.mcc||""));
+  const cat=own&&has(own)?own:(cats||[]).find(has);
   if(!cat)return st;
   const cb=card.cashbackCategories.find(x=>x.category===cat),ct=getCycleTxns(card);
   st.rate=Math.round(effRate(card,ct,cb)*10000)/100;
