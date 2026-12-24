@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612241349';</script>
+<script>window.CT_BUILD='v202612241410';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -1313,7 +1313,8 @@ const SHOP_CARD_MAP=[
   {shop:"Decathlon",category:"Thời trang",cardIds:["tcb-6661","hsbc-3008","shb-7936","bidv-3761"]},
   {shop:"H&M",category:"Thời trang",cardIds:["tcb-6661","hsbc-3008","shb-7936","bidv-3761"]},
   {shop:"Uniqlo",category:"Thời trang",cardIds:["tcb-6661","hsbc-3008","shb-7936","bidv-3761"]},
-  {shop:"Zara",category:"Thời trang",cardIds:["tcb-6661","hsbc-3008","shb-7936","bidv-3761"]},
+  // Zara VN do Cty TNHH Mitra Adiperkasa VN (MAP) vận hành → email ngân hàng ghi "CTY MITRAADIPERKASA" (Zara Đồng Khởi 24/12/2026)
+  {shop:"Zara",category:"Thời trang",cardIds:["tcb-6661","vib-onecard","hsbc-3008","shb-7936","bidv-3761"],aliases:["CTY MITRAADIPERKASA","CTY MITRAADIPERKASA VN","MITRA ADIPERKASA"]},
   // ── Di chuyển ──
   {shop:"Be",category:"Di chuyển",cardIds:["sacom-4499","sacom-3007","shinhan-2647"]},
   {shop:"Grab",category:"Di chuyển",cardIds:["sacom-4499","sacom-3007","shinhan-2647"]},
@@ -7725,7 +7726,8 @@ function renderShopfixSheet(app){
 
 // ═══ Đổi tên shop hàng loạt trong GD (kể cả GD về sau mới đồng bộ từ máy khác) ═══
 // 21/12/2026: Clemence = CTY SS F&B (tên trên email MSB) → tên chuẩn "Artisan"
-const SHOP_RENAMES=[{to:"Artisan",from:["Clemence","Clemence (Artisan)","CTY SS F&B"]}];
+const SHOP_RENAMES=[{to:"Artisan",from:["Clemence","Clemence (Artisan)","CTY SS F&B"]},
+  {to:"Zara",from:["CTY MITRAADIPERKASA","CTY MITRAADIPERKASA VN"]}];   // 24/12/2026: GD Zara Đồng Khởi
 let _shopRenSig="";
 function applyShopRenames(){
   try{
