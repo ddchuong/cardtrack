@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612241457';</script>
+<script>window.CT_BUILD='v202612241459';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -7893,7 +7893,16 @@ function rateRowStatus(rt,cats){
   st.rem=rem;st.exhausted=!active||rem<=0;
   if(!active&&card.firstCatOnly)st.note="kỳ này đã dùng lĩnh vực "+(getActiveCat(card,ct)||"khác");
   else if(st.exhausted)st.note="đã hết hạn mức kỳ này";
-  else if(!minSpendMet(card,ct))st.note="cần đạt chi tiêu tối thiểu kỳ này";
+  if(!st.exhausted){
+    // Cần chi thêm bao nhiêu ở lĩnh vực này để lấy hết phần CB còn lại (có xét ngưỡng chi riêng của lĩnh vực)
+    const rate=effRate(card,ct,cb),sp=calcCatSpend(card,ct,cat),below=cb.catMin>0&&sp<cb.catMin;
+    if(cb.uncapped||!isFinite(rem))st.noCap=true;
+    else if(rate>0)st.need=Math.ceil(Math.max(rem/rate-(below?sp:0),below?cb.catMin-sp:0)/1000-1e-6)*1000;
+    if(below)st.catMinGap=cb.catMin-sp;
+    // Còn thiếu bao nhiêu để đạt điều kiện chi tiêu tối thiểu của kỳ (chưa đạt → ngân hàng không hoàn)
+    if(card.minSpend>0)st.minGap=Math.max(card.minSpend-cycleSpendTotal(card,ct),0);
+    if(card.minOtherSpend>0)st.otherGap=Math.max(card.minOtherSpend-otherSpendTotal(card,ct),0);
+  }
   return st;
 }
 function renderRateRows(out,rates,cats,pad,limit){
@@ -7908,12 +7917,20 @@ function renderRateRows(out,rates,cats,pad,limit){
     const ci=allCards.find(x=>x.id===rt.card_id)||ALL_CARDS.find(x=>x.id===rt.card_id);
     const nm=ci?ci.name:rt.card_id,l4=ci&&ci.last4?(" "+ci.last4):"";
     const cap=rt.cap_month?(" · max "+fmtK(rt.cap_month)):"";
-    const rem=(st.rem!=null&&!st.exhausted)?(" · còn ~"+fmtK(st.rem)):"";
     const note=st.note?(" · "+st.note):"";
     out.appendChild(h("p",{className:"hint",style:st.exhausted
       ?{paddingLeft:pad,opacity:.5,color:"var(--text3)",background:"var(--bg2)",borderRadius:"6px",margin:"2px 0",padding:"2px 6px 2px "+pad}
       :{paddingLeft:pad,color:st.tracked?"var(--text)":undefined,fontWeight:st.tracked?"600":undefined}},
-      (st.exhausted?"✗ ":"· ")+nm+l4+" — "+st.rate+"%"+cap+rem+note));
+      (st.exhausted?"✗ ":"· ")+nm+l4+" — "+st.rate+"%"+cap+note));
+    if(st.rem!=null&&!st.exhausted){
+      const sub=(txt,color)=>out.appendChild(h("p",{className:"hint",style:{paddingLeft:"calc("+pad+" + 12px)",margin:"1px 0",fontSize:"12px",color}},txt));
+      sub(st.noCap?"💰 Còn CB: không giới hạn":"💰 Còn CB: ~"+fmtK(st.rem)+(st.need?" · 🛒 Cần chi: ~"+fmtK(st.need)+" để lấy hết":""),"var(--green)");
+      const miss=[];
+      if(st.minGap>0)miss.push(fmtK(st.minGap)+" tổng chi tiêu kỳ này");
+      if(st.otherGap>0)miss.push(fmtK(st.otherGap)+" chi tiêu lĩnh vực khác");
+      if(st.catMinGap>0)miss.push(fmtK(st.catMinGap)+" ở lĩnh vực này");
+      if(miss.length)sub("⚠ Để được hoàn, còn thiếu: "+miss.join(" + "),"var(--warn)");
+    }
   });
 }
 
