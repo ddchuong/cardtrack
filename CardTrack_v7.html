@@ -1483,7 +1483,8 @@ function afSoon(card){
   if(card.memberTiers){const t0=new Date();t0.setHours(0,0,0,0);return Math.ceil((d-t0)/864e5)<=21;} // VIB MAX: chỉ nổi khi ≤21 ngày
   return d<=new Date(t.getFullYear(),t.getMonth()+3,t.getDate());
 }
-function afSoonCount(){return ALL_CARDS.filter(afSoon).length}
+// Thẻ đang theo dõi sắp thu phí mà CHƯA đủ điều kiện miễn
+function afRiskCount(){return selectedCards().filter(c=>afSoon(c)&&["need","nothr"].includes(afStatus(c).kind)).length}
 // Các kỳ sao kê cần theo dõi chi tiêu (afRecur kỳ, kết thúc ở kỳ ngay trước tháng charge)
 function afCycles(card){
   const d=afNextDate(card);if(!d)return [];
@@ -2224,7 +2225,30 @@ function cardClosed(card){
 }
 function activePromos(card){
   const t=toLocalDateStr(new Date());
-  return (state.promos||[]).filter(p=>p.cardId===card.id&&(!p.start||p.start<=t)&&(!p.end||p.end>=t));
+  return (state.promos||[]).filter(p=>promoIdsOf(p).includes(card.id)&&(!p.start||p.start<=t)&&(!p.end||p.end>=t));
+}
+// Các thẻ của 1 ưu đãi: cardIds (lưu từ tab Ưu đãi, có thể nhiều thẻ) hoặc cardId (nhập tay / seed)
+function promoIdsOf(p){return p&&Array.isArray(p.cardIds)&&p.cardIds.length?p.cardIds:(p&&p.cardId?[p.cardId]:[])}
+function promoTracked(p){return promoIdsOf(p).some(id=>state.selectedCardIds.includes(id))}
+function promoCardNames(p){return promoIdsOf(p).map(id=>ALL_CARDS.find(c=>c.id===id)).filter(Boolean).map(c=>c.name).join(", ")}
+const PROMO_KEEP_DAYS=60;   // hết hạn mà có GD tham gia → giữ thêm 60 ngày để đối chiếu tiền hoàn
+function endedPromos(card){const t=toLocalDateStr(new Date());return (state.promos||[]).filter(p=>promoIdsOf(p).includes(card.id)&&p.end&&p.end<t).sort((a,b)=>b.end.localeCompare(a.end))}
+function promoHasTxn(p){const ids=p.prog?promoCardIds(p.prog):promoIdsOf(p);return allTxns().some(t=>ids.includes(t.cardId)&&(t.amount||0)>0&&(!p.start||t.date>=p.start)&&t.date<=p.end)}
+// Dọn ưu đãi hết hạn (mỗi ngày 1 lần): không có GD tham gia → gỡ ngay; có GD → gỡ sau 60 ngày.
+// Chỉ chạy khi máy đã đồng bộ xong và có GD — tránh máy mới chưa tải GD mà gỡ nhầm.
+let _promoPurgeDay="";
+function purgeEndedPromos(){
+  const today=toLocalDateStr(new Date());if(_promoPurgeDay===today)return;
+  if(window.__ctSyncBusy||window.__ctInSync||!allTxns().length)return;
+  if(window.ctSync&&ctSync.userEmail&&ctSync.userEmail()){const l=localStorage.getItem("ct7-sync-last");if(!l||toLocalDateStr(new Date(l))!==today||localStorage.getItem("ct7-sync-status")!=="ok")return}
+  _promoPurgeDay=today;
+  const lim=toLocalDateStr(new Date(Date.now()-PROMO_KEEP_DAYS*864e5));
+  const del=(state.promos||[]).filter(p=>p&&p.id&&p.end&&p.end<today&&(p.end<lim||!promoHasTxn(p)));
+  if(!del.length)return;
+  const ids=new Set(del.map(p=>p.id));
+  state.promos=state.promos.filter(p=>!ids.has(p.id));
+  ids.forEach(id=>{try{window.ctSync&&ctSync.tombstone("ct7-promos",id)}catch{}});
+  persist();render();
 }
 function promosExpiringSoon(days){
   const t=new Date(),today=toLocalDateStr(t);
@@ -3270,6 +3294,7 @@ function render(){
   requestAnimationFrame(()=>{try{inboxMaybeLoad()}catch(e){console.error("inbox",e)}});
   requestAnimationFrame(()=>{try{applyShopRenames()}catch(e){}});
   requestAnimationFrame(()=>{try{applyCatByMcc()}catch(e){}});
+  requestAnimationFrame(()=>{try{purgeEndedPromos()}catch(e){console.error("purgeEndedPromos",e)}});
   // iOS Safari đôi khi tự khôi phục scroll sau khi JS chạy → set lại sau khi paint.
   if(viewChanged)requestAnimationFrame(()=>{const c=document.querySelector(".content");if(c)c.scrollTop=targetScroll;});
   if(state.sheet){
@@ -3301,7 +3326,7 @@ function goTab(key){buzz(8);setState({tab:key,detailCardId:null,editTxnId:null,p
 function renderTabBar(){
   const bar=h("nav",{className:"tab-bar","aria-label":"Điều hướng chính"});
   TABS.forEach(t=>{
-    const uc=t.key==="alerts"?(urgentCount()+pendingCalEvents().length+afSoonCount()):0;
+    const uc=t.key==="alerts"?(urgentCount()+pendingCalEvents().length+afRiskCount()):0;
     bar.appendChild(h("button",{className:"tab-btn"+(state.tab===t.key?" active":""),
         "aria-current":state.tab===t.key?"page":undefined,onClick:()=>goTab(t.key)},
       h("span",{className:"ico",style:{position:"relative"}},t.icon,uc>0?h("span",{className:"tab-dot"}):null),
@@ -3501,8 +3526,19 @@ function renderCardDetail(){
       box.appendChild(h("button",{className:"chip",style:{marginTop:"4px"},onClick:e=>{open=!open;nt.style.display=open?"block":"none";e.currentTarget.textContent=open?"Ẩn điều kiện":"ℹ Xem điều kiện"}},"ℹ Xem điều kiện"));
       box.appendChild(nt);
     }
+    if(p.feedId)box.appendChild(h("button",{className:"chip",style:{margin:"4px 0 0 6px"},onClick:()=>st2DeletePromo(p.id)},"Gỡ khỏi thẻ"));
     w.appendChild(box);
   });
+  {const ended=endedPromos(card);
+   if(ended.length){
+    const box=h("div",{style:{display:"none"}});let open=false;
+    ended.forEach(p=>box.appendChild(h("div",{className:"card-note",style:{opacity:.75}},
+      h("div",{style:{fontWeight:"600"}},p.title),
+      h("div",{className:"hint"},"Đã kết thúc "+fmtDateVi(p.end)+" · tự gỡ sau 60 ngày"),
+      promoProgNode(p))));
+    w.appendChild(h("button",{className:"chip",style:{margin:"6px 0"},onClick:e=>{open=!open;box.style.display=open?"block":"none";e.currentTarget.textContent=(open?"▾":"▸")+" Ưu đãi đã kết thúc ("+ended.length+")"}},"▸ Ưu đãi đã kết thúc ("+ended.length+")"));
+    w.appendChild(box);
+   }}
 
   w.appendChild(h("div",{style:{margin:"12px 0 4px"}},h("button",{className:"submit",style:{background:"var(--accent2)",fontSize:"14px"},onClick:()=>setState({tab:"add",addMode:"txn",editTxnId:null,addCardId:card.id,addCategory:card.cashbackCategories[0]?.category||"",addShop:"",detailCardId:null,addFromCard:card.id})},"＋ Thêm giao dịch cho thẻ này")));
 
@@ -4461,24 +4497,25 @@ function renderHomeTab(){
       h("span",null,h("b",null,rawCards.length)," thẻ"))));
 
   // ── Ưu đãi đang chạy (UOB, Lộc Việt…) + tiến độ — bấm để mở trang thẻ ──
-  const _hp=(state.promos||[]).filter(p=>state.selectedCardIds.includes(p.cardId)&&(!p.start||p.start<=toLocalDateStr(new Date()))&&(!p.end||p.end>=toLocalDateStr(new Date())));
+  const _hp=(state.promos||[]).filter(p=>promoTracked(p)&&(!p.start||p.start<=toLocalDateStr(new Date()))&&(!p.end||p.end>=toLocalDateStr(new Date())));
   if(_hp.length){
     const box=h("div",{className:"card-note",style:{borderLeft:"3px solid var(--accent)",margin:"var(--s3) 0"}},
       h("div",{style:{fontWeight:"700",marginBottom:"4px"}},"🏷️ Ưu đãi đang chạy"));
     _hp.forEach(p=>{
-      const c=ALL_CARDS.find(x=>x.id===p.cardId);if(!c)return;
+      const _pi=promoIdsOf(p),c=ALL_CARDS.find(x=>_pi.includes(x.id)&&state.selectedCardIds.includes(x.id));if(!c)return;
       const open=_homePromoOpen.has(p.id);
       const row=h("div",{style:{padding:"6px 0",borderTop:"1px solid var(--border)"}});
       row.appendChild(h("div",{style:{cursor:"pointer",display:"flex",justifyContent:"space-between",gap:"8px",alignItems:"baseline"},
         onClick:()=>{if(open)_homePromoOpen.delete(p.id);else _homePromoOpen.add(p.id);render()}},
         h("div",{style:{minWidth:0}},
           h("div",{style:{fontWeight:"600",fontSize:"13px"}},p.title),
-          h("div",{className:"hint"},c.name+(p.end?" · đến "+fmtDateVi(p.end):""))),
+          h("div",{className:"hint"},promoCardNames(p)+(p.end?" · đến "+fmtDateVi(p.end):""))),
         h("span",{style:{color:"var(--text3)",flexShrink:0}},open?"▾":"▸")));
       if(open){
         const detail=h("div",{style:{cursor:"pointer"},onClick:()=>setState({detailCardId:c.id})});
         const prog=promoProgNode(p);
         if(prog)detail.appendChild(prog);
+        else if(p.feedId){if(p.note)detail.appendChild(h("div",{className:"hint",style:{marginTop:"4px"}},p.note))}
         else{
           const cb=calcTotalCb(c,getCycleTxns(c)),mx=maxCardCb(c);
           if(mx>0){const pct=Math.min(cb/mx*100,100);
@@ -6347,12 +6384,15 @@ function renderCardAlertsBlock(){
   return ab;
 }
 
-let _alView="all";   // "all" = nhắc chung, "ptn" = phí thường niên
+let _alView="all";   // "all" = nhắc chung, "promo" = ưu đãi mới, "ptn" = phí thường niên
 function renderAlertsTab(){
   const w=h("div",null);
   const segA=h("div",{className:"seg"});
-  [["all","Nhắc"],["ptn","Phí thường niên"]].forEach(([k,l])=>segA.appendChild(h("button",{className:"seg-btn"+(_alView===k?" on":""),onClick:()=>{_alView=k;buzz(6);render()}},l)));
-  w.appendChild(segA);
+  if(_alView==="promo")renderPromoTab(w);   // dựng trước để đánh dấu "đã xem" rồi mới tính số trên tab
+  const nPf=_alView==="promo"?0:pfUnseen(),nAf=afRiskCount();
+  [["all","Nhắc"],["promo","Ưu đãi"+(nPf?` (${nPf})`:"")],["ptn",h("span",null,"Phí thường niên",nAf?h("span",{style:{color:"var(--red)",marginLeft:"4px"},title:nAf+" thẻ sắp thu phí mà chưa đủ điều kiện miễn"},"●"):null)]].forEach(([k,l])=>segA.appendChild(h("button",{className:"seg-btn"+(_alView===k?" on":""),onClick:()=>{_alView=k;buzz(6);render()}},l)));
+  w.insertBefore(segA,w.firstChild);
+  if(_alView==="promo")return w;
   if(_alView==="ptn"){renderPTNOverview(w);return w}
   const ids=new Set(state.selectedCardIds);
   const insList=(state.installments||[]).filter(i=>ids.has(i.cardId));
@@ -6364,21 +6404,15 @@ function renderAlertsTab(){
   const outList=cards.map(c=>({c,o:outstandingOf(c)})).filter(x=>x.o);
   const owedList=outList.filter(x=>x.o.left>0).sort((a,b)=>(a.o.days??999)-(b.o.days??999));
   const totalOwed=owedList.reduce((s,x)=>s+x.o.left,0);
-  const afList=ALL_CARDS.filter(c=>c.afNext).map(c=>({c,d:afNextDate(c)})).filter(x=>x.d).sort((a,b)=>a.d-b.d);
-  const afSoonList=afList.filter(x=>afSoon(x.c));
-  const afOtherList=afList.filter(x=>!afSoon(x.c));
-  const afSoonTotal=afSoonList.reduce((s,x)=>s+(x.c.annualFee||0),0);
   const urgN=urgentCount()+owedList.filter(x=>x.o.days!=null&&x.o.days<=3).length;
   const insOutT=insOutstanding(),recMonT=recMonthlyTotal();
 
   const cardAlertsCount=cardAlerts().length+utilHotCards().length;
-  if(!all.length&&!owedList.length&&!afSoonList.length&&!insList.length&&!recList.length&&!promoSec&&!cardAlertsCount&&!budgetOutSection()){
+  if(!all.length&&!owedList.length&&!insList.length&&!recList.length&&!promoSec&&!cardAlertsCount&&!budgetOutSection()){
     w.appendChild(h("div",{className:"es"},
       h("div",{className:"es-ic"},"🎉"),
       h("div",{className:"es-t"},"Không có gì cần nhắc"),
-      h("div",{className:"es-s"},"Mọi sao kê đã ổn, không có PTN nào sắp charge — cứ yên tâm chi tiêu")));
-    w.appendChild(h("div",{className:"ev-section"},"📰 Ưu đãi mới quét được"));
-    w.appendChild(renderPromoFeedSection());
+      h("div",{className:"es-s"},"Mọi sao kê đã ổn — cứ yên tâm chi tiêu")));
     w.appendChild(h("div",{className:"ev-section"},"🛍️ Trả góp"));
     w.appendChild(alInsSection(cards,insList));
     w.appendChild(h("div",{className:"ev-section"},"🔁 Chi tiêu định kỳ"));
@@ -6389,8 +6423,7 @@ function renderAlertsTab(){
   // ── Số lớn nhất của màn này: TỔNG TIỀN PHẢI TRẢ (dư nợ sao kê gần nhất) ──
   // Trả góp/định kỳ là nghĩa vụ khác thời điểm — KHÔNG cộng vào số này, chỉ ghi thêm ở footer.
   const heroFoot=h("div",{className:"hero-foot"},
-    h("span",null,h("b",null,owedList.length)," thẻ còn dư nợ"),
-    afSoonTotal>0?h("span",null,"PTN sắp charge ",h("b",null,money(afSoonTotal))):h("span",null,"Không có PTN sắp tới"));
+    h("span",null,h("b",null,owedList.length)," thẻ còn dư nợ"));
   w.appendChild(h("div",{className:"hero"},
     h("div",{className:"hero-lbl"},"Tổng phải trả"),
     h("div",{className:"hero-num",style:{color:totalOwed>0?"var(--warn)":"var(--green)"}},fmt(totalOwed)+NBSP+"₫"),
@@ -6420,10 +6453,6 @@ function renderAlertsTab(){
     w.appendChild(h("div",{className:"ev-section"},"🏷 Ưu đãi sắp hết hạn"));
     w.appendChild(promoSec);
   }
-
-  // ── Ưu đãi mới quét được (promo_feed) — đọc lại kết quả quét tuần, không quét sống ──
-  w.appendChild(h("div",{className:"ev-section"},"📰 Ưu đãi mới quét được"));
-  w.appendChild(renderPromoFeedSection());
 
   // ── Thêm vào Lịch iPhone ──
   w.appendChild(h("div",{className:"ics-bar"},
@@ -6462,25 +6491,6 @@ function renderAlertsTab(){
       h("div",{className:"al-hint-txt"},"Chưa nhập sao kê nào — nhập để bắt đầu theo dõi dư nợ từng kỳ"),
       h("button",{className:"al-hint-btn",onClick:()=>{alStmtOpen=!alStmtOpen;render()}},alStmtOpen?"Ẩn":"+ Nhập")));
     if(alStmtOpen)cards.slice(0,8).forEach(c=>w.appendChild(alQuickStmtForm(c)));
-  }
-
-  // ── Phí thường niên ──
-  w.appendChild(h("div",{className:"ev-section"},"🎫 Phí thường niên"));
-  if(afSoonList.length){
-    afSoonList.forEach(x=>w.appendChild(renderPTNRow(x.c)));
-  }else{
-    w.appendChild(h("p",{className:"hint"},"// không có thẻ nào sắp đến hạn PTN (≤3 tháng)"));
-  }
-  w.appendChild(h("button",{className:"row-btn al-af-toggle",onClick:()=>{_alView="ptn";render()}},h("span",null,"▸ Xem đầy đủ Phí thường niên mọi thẻ"),h("span",{className:"badge badge-muted"},"PTN")));
-  if(false&&afOtherList.length){
-    w.appendChild(h("button",{className:"row-btn al-af-toggle",onClick:()=>{alAfOpen=!alAfOpen;render()}},
-      h("span",null,alAfOpen?"▾ Ẩn danh sách":"▸ Xem các thẻ còn lại"),
-      h("span",{className:"badge badge-muted"},afOtherList.length+" thẻ khác")));
-    if(alAfOpen){
-      const box=h("div",{className:"al-af-expand"});
-      afOtherList.forEach(x=>box.appendChild(renderPTNCard(x.c,x.d,false)));
-      w.appendChild(box);
-    }
   }
 
   // ── Trả góp 0% (4.5) ──
@@ -6904,7 +6914,7 @@ function seedUobYec(){
 }
 function stPromoEditRow(p, cards) {
   return h("div", { className: "st-promo-card" },
-    h("select", {
+    p.feedId ? h("div", { className: "hint" }, "Thẻ: " + promoCardNames(p) + " (đổi thẻ ở tab Nhắc → Ưu đãi)") : h("select", {
       className: "input", "aria-label": "Thẻ áp dụng", value: p.cardId,
       onChange: e => st2UpdatePromo(p.id, { cardId: e.target.value })
     }, ...cards.map(c => h("option", { value: c.id }, c.name))),
@@ -6926,7 +6936,30 @@ function stPromoEditRow(p, cards) {
 
 // Tiến độ ưu đãi dạng "hoàn X% trên phần chi VƯỢT mốc, tối đa M" (vd UOB "Chi tiêu hết ý").
 // p.prog={idPrefix|cardIds, base, rate, max}. Chi tiêu = tổng GD (ròng, đã trừ hoàn tiền) của các thẻ trong khoảng start..end.
+// p.track={mode:"max"|"sum", minCount, minTxn, tiers:[{at,get}], excludeMcc}: thưởng theo MỐC — "max" xét GD lớn nhất, "sum" xét tổng chi.
+function promoTrackStatus(p){
+  const k=p.track,ids=promoIdsOf(p),ex=(k.excludeMcc||[]).map(String),from=p.start||"";
+  const tx=allTxns().filter(t=>ids.includes(t.cardId)&&t.date>=from&&(!p.end||t.date<=p.end)&&!t.insId&&!t.recId&&!t.provKey)
+    .filter(t=>{const m=ex.length?txMcc(t):"";return !(m&&ex.includes(m))});
+  const ok=tx.filter(t=>t.amount>0&&t.amount>=(k.minTxn||0));
+  const val=k.mode==="max"?ok.reduce((m,t)=>Math.max(m,t.amount),0):Math.max(ok.concat(tx.filter(isRefund)).reduce((s,t)=>s+t.amount,0),0);
+  const need=k.minCount||0,tiers=k.tiers,hit=tiers.filter(x=>val>=x.at).pop()||null,next=tiers.find(x=>val<x.at)||null;
+  return {val,count:ok.length,need,countOk:ok.length>=need,hit,next,top:tiers[tiers.length-1]};
+}
+function promoTrackNode(p){
+  const s=promoTrackStatus(p),isMax=p.track.mode==="max",lines=[];
+  lines.push((isMax?"GD lớn nhất ":"Đã chi ")+fmtK(s.val)+"₫"+(s.need?` · ${Math.min(s.count,s.need)}/${s.need} giao dịch`:""));
+  if(s.hit)lines.push((s.countOk?"✓ Đạt mốc ":"Đạt mốc ")+fmtK(s.hit.at)+"₫ → thưởng "+money(s.hit.get)+(s.countOk?" (nếu còn suất)":""));
+  if(!s.countOk)lines.push(`Cần thêm ${s.need-s.count} giao dịch`);
+  if(s.next)lines.push(isMax?`Cần 1 GD từ ${fmtK(s.next.at)}₫ → thưởng ${money(s.next.get)}`:`Chi thêm ${fmtK(s.next.at-s.val)}₫ → thưởng ${money(s.next.get)}`);
+  const goal=(s.next||s.top).at,pct=goal>0?Math.min(s.val/goal*100,100):0;
+  return h("div",{style:{margin:"6px 0"}},
+    h("div",{className:"bar-track",style:{height:"6px",borderRadius:"3px",background:"var(--bg4)",overflow:"hidden"}},
+      h("div",{style:{width:pct+"%",height:"100%",background:s.hit&&s.countOk?"var(--accent2)":"var(--accent)"}})),
+    ...lines.map(t=>h("div",{className:"hint",style:{marginTop:"2px"}},t)));
+}
 function promoProgNode(p){
+  if(p&&p.track&&Array.isArray(p.track.tiers)&&p.track.tiers.length)return promoTrackNode(p);
   const g=p&&p.prog;if(!g||!p.start||!p.end)return null;
   const ids=promoCardIds(g),ex=(g.excludeMcc||[]).map(String);
   const inP=allTxns().filter(t=>ids.includes(t.cardId)&&t.date>=p.start&&t.date<=p.end&&!t.insId&&!t.recId&&!t.provKey);  // KM thường loại trả góp/định kỳ
@@ -6951,7 +6984,7 @@ function promoProgNode(p){
 function stPromoRow(p) {
   const cards = selectedCards();
   if (_st2EditPromoId === p.id) return stPromoEditRow(p, cards.length ? cards : ALL_CARDS);
-  const card = ALL_CARDS.find(c => c.id === p.cardId);
+  const card = ALL_CARDS.find(c => promoIdsOf(p).includes(c.id));
   const t = toLocalDateStr(new Date());
   const expired = !!(p.end && p.end < t);
   const active = (!p.start || p.start <= t) && (!p.end || p.end >= t);
@@ -6960,7 +6993,7 @@ function stPromoRow(p) {
       h("span", { className: "net-sm", style: { background: card ? card.color : "var(--border2)" } }, card ? NET_ICONS[card.network] : "?"),
       h("div", { style: { flex: 1, minWidth: 0 } },
         h("div", { className: "st-card-n" }, p.title),
-        h("div", { className: "st-card-s" }, card ? card.name : "(thẻ đã bỏ theo dõi)")),
+        h("div", { className: "st-card-s" }, card ? promoCardNames(p) : "(thẻ đã bỏ theo dõi)")),
       active ? h("span", { className: "badge badge-active" }, "Đang áp dụng")
         : expired ? h("span", { className: "badge badge-muted" }, "Hết hạn") : null),
     h("div", { className: "st-promo-meta" },
@@ -7024,7 +7057,7 @@ function stLifecycleBody() {
   const form = stPromoForm();
   if (form) w.appendChild(form);
   const promos = [...(state.promos || [])]
-    .filter(p => state.selectedCardIds.includes(p.cardId))
+    .filter(promoTracked)
     .sort((a, b) => (a.end || "9999") .localeCompare(b.end || "9999"));
   if (!promos.length) {
     w.appendChild(h("div", { className: "es" },
@@ -7038,11 +7071,11 @@ function stLifecycleBody() {
 // promoAlertSection() — dùng cho tab Nhắc (Opus nối dây). Trả node HOẶC null.
 // Chỉ tính ưu đãi của thẻ đang theo dõi, sắp hết hạn trong `days` ngày (mặc định 14 qua promosExpiringSoon).
 function promoAlertSection() {
-  const list = promosExpiringSoon(14).filter(p => state.selectedCardIds.includes(p.cardId));
+  const list = promosExpiringSoon(14).filter(promoTracked);
   if (!list.length) return null;
   const box = h("div", { className: "alert-box" });
   list.slice(0, 4).forEach(p => {
-    const card = ALL_CARDS.find(c => c.id === p.cardId);
+    const card = ALL_CARDS.find(c => promoIdsOf(p).includes(c.id));
     const days = Math.ceil((parseLocalDate(p.end) - new Date(new Date().toDateString())) / 864e5);
     box.appendChild(h("button", {
       className: "alert-row", style: { width: "100%", border: "none", background: "transparent" },
@@ -7050,83 +7083,120 @@ function promoAlertSection() {
     },
       h("span", { className: "alert-ic" }, "🏷"),
       h("span", null,
-        h("b", null, p.title), card ? ` · ${card.name}` : "",
+        h("b", null, p.title), card ? ` · ${promoCardNames(p)}` : "",
         `: ${days <= 0 ? "hết hạn hôm nay" : `còn ${days} ngày`} (${fmtDateVi(p.end)})`)));
   });
   if (list.length > 4) box.appendChild(h("div", { className: "hint", style: { padding: "6px 0" } }, `+ ${list.length - 4} ưu đãi khác sắp hết hạn`));
   return box;
 }
 
-// ═══ Ưu đãi mới quét được (bảng promo_feed) ═══
-// Claude mở trình duyệt thật quét trang bank (ngoài app, lịch tuần) rồi ghi kết quả vào
-// promo_feed trên Supabase. Nút này KHÔNG tự quét sống từ trình duyệt của Chuong (vướng
-// CORS + nhiều trang cần chạy JS) — chỉ đọc lại kết quả quét gần nhất, rất nhanh.
-async function loadPromoFeed(){
+// ═══ Tab "Ưu đãi" (Nhắc → Ưu đãi): bảng promo_feed do lịch quét T2/T4/T6 ghi vào — app chỉ ĐỌC ═══
+// Hiện ưu đãi phát hiện trong 10 ngày gần nhất, còn hạn, của thẻ đang theo dõi; mới nhất lên trước.
+// "Lưu vào thẻ" → chép thành state.promos (đồng bộ, có tiến độ nếu có prog/track); không lưu thì tự mất sau 10 ngày.
+const PF_DAYS=10,PF_CACHE="ct7-cache-promofeed",PF_HIDE="ct7-cache-pf-hide",PF_SEEN="ct7-cache-pf-seen";
+let _pfTryAt=0,_pfPick=null,_pfShowHidden=false;
+function pfLS(k){try{const v=JSON.parse(localStorage.getItem(k)||"[]");return Array.isArray(v)?v:[]}catch{return []}}
+function pfSetLS(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+async function loadPromoFeed(quiet){
+  if(_pfBusy)return;
   const c=window.ctSync&&ctSync.client?ctSync.client():null;
-  if(!c){showToast("Cần đăng nhập cloud để xem ưu đãi mới");return}
-  _pfBusy=true;render();
+  if(!c){if(!quiet)showToast("Cần đăng nhập cloud để xem ưu đãi");return}
+  _pfBusy=true;_pfTryAt=Date.now();
   try{
     const r=await c.from("promo_feed_active").select("*");
     if(r.error)throw r.error;
-    _pfCache=r.data||[];_pfAt=new Date();
+    _pfCache=r.data||[];_pfAt=new Date();pfSetLS(PF_CACHE,_pfCache);
+    const live=new Set(_pfCache.map(p=>p.id));[PF_HIDE,PF_SEEN].forEach(k=>pfSetLS(k,pfLS(k).filter(id=>live.has(id))));
+    if(!quiet)showToast("✓ Đã tải ưu đãi");
   }catch(e){
     console.error("loadPromoFeed",e);
-    showToast("Không tải được ưu đãi mới: "+(e.message||String(e)));
-  }finally{
-    _pfBusy=false;render();
-  }
+    if(!quiet)showToast("Không tải được ưu đãi: "+(e.message||String(e)));
+  }finally{_pfBusy=false;try{bgRender()}catch{render()}}
 }
-function pfDaysLeft(end){
-  if(!end)return null;
-  return Math.ceil((parseLocalDate(end)-new Date(new Date().toDateString()))/864e5);
+function pfMaybeLoad(){if(!_pfBusy&&Date.now()-_pfTryAt>30*60*1000&&window.ctSync&&ctSync.client&&ctSync.client())loadPromoFeed(true)}
+function pfCards(p){const x=p.extra||{},ids=Array.isArray(x.card_ids)&&x.card_ids.length?x.card_ids:(p.card_id?[p.card_id]:[]);
+  return ids.map(id=>ALL_CARDS.find(c=>c.id===id)).filter(c=>c&&state.selectedCardIds.includes(c.id))}
+function pfItems(){
+  if(_pfCache===null){const c=pfLS(PF_CACHE);if(c.length)_pfCache=c}
+  const today=toLocalDateStr(new Date()),lim=toLocalDateStr(new Date(Date.now()-PF_DAYS*864e5));
+  return (_pfCache||[]).filter(p=>p&&p.kind!=="new_card"&&p.kind!=="budget_out"&&(p.discovered_at||"")>=lim&&(!p.end_date||p.end_date>=today)&&pfCards(p).length)
+    .sort((a,b)=>(b.discovered_at||"").localeCompare(a.discovered_at||"")||(a.end_date||"9999").localeCompare(b.end_date||"9999"));
 }
-function renderPromoFeedSection(){
-  const w=h("div",null);
-  const stamp=_pfAt?`cập nhật lúc ${_pfAt.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})}`:"chưa tải lần nào";
-  w.appendChild(h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:"8px",marginBottom:"6px"}},
-    h("span",{className:"hint"},stamp),
-    h("button",{className:"chip",title:"Xem ưu đãi quét được trong 30 ngày gần nhất, vẫn còn hiệu lực",
-      style:{minHeight:"34px",padding:"4px 10px",fontWeight:700,whiteSpace:"nowrap"},disabled:!!_pfBusy,onClick:()=>loadPromoFeed()},
-      _pfBusy?"⏳":"🔄 Ưu đãi mới")));
-  if(_pfCache===null){
-    w.appendChild(h("div",{className:"hint",style:{fontSize:"11px",margin:"4px 0 8px"}},
-      "Bấm 🔄 để xem ưu đãi quét được trong 30 ngày gần nhất, vẫn còn hiệu lực."));
-    return w;
+function pfUnseen(){const seen=new Set([...pfLS(PF_SEEN),...pfLS(PF_HIDE)]);return pfItems().filter(p=>!seen.has(p.id)).length}
+function pfSaved(p){return (state.promos||[]).filter(x=>x.feedId===p.id)}
+function pfNum(v){const n=Number(v);return isFinite(n)&&n>0?n:0}
+function pfProg(g){if(!g||typeof g!=="object")return null;let rate=pfNum(g.rate);if(rate>1)rate/=100;const max=pfNum(g.max);
+  return rate&&max?{base:pfNum(g.base),rate,max,excludeMcc:(Array.isArray(g.excludeMcc)?g.excludeMcc:[]).map(String)}:null}
+function pfTrack(k){if(!k||typeof k!=="object"||!Array.isArray(k.tiers))return null;
+  const tiers=k.tiers.map(x=>({at:pfNum(x&&x.at),get:pfNum(x&&x.get)})).filter(x=>x.at&&x.get).sort((a,b)=>a.at-b.at);
+  return tiers.length?{mode:k.mode==="max"?"max":"sum",minCount:pfNum(k.minCount),minTxn:pfNum(k.minTxn),tiers,excludeMcc:(Array.isArray(k.excludeMcc)?k.excludeMcc:[]).map(String)}:null}
+function pfUnsave(p,quiet){
+  const old=pfSaved(p);if(!old.length)return;
+  state.promos=state.promos.filter(x=>x.feedId!==p.id);
+  old.forEach(x=>{try{window.ctSync&&ctSync.tombstone("ct7-promos",x.id)}catch{}});
+  if(!quiet){persist();buzz(10);render();showToast("Đã gỡ khỏi thẻ")}
+}
+function pfSave(p,ids){
+  if(!ids.length){showToast("Chọn ít nhất 1 thẻ");return}
+  pfUnsave(p,true);
+  const x=p.extra||{},track=pfTrack(x.track),prog=track?null:pfProg(x.prog),end=p.end_date||null;
+  const mk=(id,list)=>({id,feedId:p.id,cardId:list[0],cardIds:list,title:p.title,start:p.start_date||p.discovered_at||toLocalDateStr(new Date()),end,
+    note:p.detail||null,url:p.source_url||null,...(track?{track}:{}),...(prog&&end?{prog:{...prog,cardIds:list}}:{})});
+  // Thể lệ tính RIÊNG từng thẻ (extra.per_card) → mỗi thẻ 1 mục; mặc định tính gộp → 1 mục gắn nhiều thẻ
+  const add=x.per_card?ids.map(id=>mk("pf-"+p.id+"-"+id,[id])):[mk("pf-"+p.id,ids)];
+  add.forEach(a=>{try{window.ctSync&&ctSync.untombstone("ct7-promos",a.id)}catch{}});
+  state.promos=[...(state.promos||[]),...add];
+  _pfPick=null;persist();buzz(10);render();showToast("✓ Đã lưu vào "+ids.length+" thẻ");
+}
+function pfRow(p,hidden){
+  const cards=pfCards(p),saved=pfSaved(p),days=p.end_date?Math.ceil((parseLocalDate(p.end_date)-new Date(new Date().toDateString()))/864e5):null;
+  const url=/^https:\/\//i.test(p.source_url||"")?p.source_url:null,picking=_pfPick&&_pfPick.id===p.id;
+  const chip=(label,on,fn)=>h("button",{className:"chip"+(on?" sel":""),style:{minHeight:"36px"},onClick:fn},label);
+  const box=h("div",{className:"st-promo-card","data-pf":p.id,style:hidden?{opacity:.6}:{}},
+    h("div",{className:"hint",style:{fontSize:"11px"}},(p.bank||"")+" · phát hiện "+fmtDateVi(p.discovered_at)),
+    h("div",{style:{fontWeight:700,fontSize:"14px",margin:"2px 0"}},p.title),
+    h("div",{className:"hint"},(p.start_date?fmtDateVi(p.start_date)+" → ":"")+(p.end_date?fmtDateVi(p.end_date)+(days<=0?" · hết hạn hôm nay":" · còn "+days+" ngày"):"không ghi ngày kết thúc")),
+    p.detail?h("div",{className:"hint",style:{margin:"4px 0"}},p.detail):null,
+    p.verified===false?h("div",{style:{color:"var(--warn)",fontSize:"11px",fontWeight:700}},"⚠ Có chi tiết chưa xác minh"):null,
+    h("div",{className:"hint",style:{margin:"4px 0"}},"💳 "+cards.map(c=>c.name+" "+c.last4).join(" · ")));
+  if(picking){
+    box.appendChild(h("div",{className:"hint",style:{fontWeight:700,marginTop:"6px"}},"Chọn thẻ để lưu:"));
+    box.appendChild(h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",margin:"4px 0"}},
+      ...cards.map(c=>{const on=_pfPick.ids.has(c.id);return chip((on?"☑ ":"☐ ")+c.name+" "+c.last4,on,()=>{on?_pfPick.ids.delete(c.id):_pfPick.ids.add(c.id);render()})})));
   }
-  const ids=new Set(state.selectedCardIds);
-  const mine=_pfCache.filter(p=>p.card_id&&ids.has(p.card_id));
-  const others=_pfCache.filter(p=>!p.card_id||!ids.has(p.card_id));
-  if(!mine.length&&!others.length){
-    w.appendChild(h("div",{className:"es"},
-      h("div",{className:"es-ic"},"📰"),
-      h("div",{className:"es-t"},"Không có ưu đãi mới"),
-      h("div",{className:"es-s"},"30 ngày gần nhất chưa quét được ưu đãi nào còn hiệu lực.")));
-    return w;
+  const act=h("div",{style:{display:"flex",gap:"6px",flexWrap:"wrap",marginTop:"6px",alignItems:"center"}});
+  if(picking){act.appendChild(chip("✓ Lưu",true,()=>pfSave(p,cards.map(c=>c.id).filter(id=>_pfPick.ids.has(id)))));act.appendChild(chip("Huỷ",false,()=>{_pfPick=null;render()}))}
+  else if(saved.length){
+    const ids=[...new Set(saved.flatMap(promoIdsOf))];
+    act.appendChild(h("span",{style:{color:"var(--green)",fontWeight:700,fontSize:"12px"}},"✓ Đã lưu vào "+ids.map(id=>ALL_CARDS.find(c=>c.id===id)).filter(Boolean).map(c=>c.name).join(", ")));
+    if(cards.length>1)act.appendChild(chip("Đổi thẻ",false,()=>{_pfPick={id:p.id,ids:new Set(ids)};render()}));
+    act.appendChild(chip("Gỡ",false,()=>pfUnsave(p)));
+  }else if(hidden)act.appendChild(chip("Hiện lại",false,()=>{pfSetLS(PF_HIDE,pfLS(PF_HIDE).filter(i=>i!==p.id));render()}));
+  else{
+    act.appendChild(chip("＋ Lưu vào thẻ",true,()=>{if(cards.length===1)pfSave(p,[cards[0].id]);else{_pfPick={id:p.id,ids:new Set(cards.map(c=>c.id))};render()}}));
+    act.appendChild(chip("Ẩn",false,()=>{pfSetLS(PF_HIDE,[...new Set([...pfLS(PF_HIDE),p.id])]);render()}));
   }
-  const row=p=>{
-    const card=ALL_CARDS.find(c=>c.id===p.card_id);
-    const days=pfDaysLeft(p.end_date);
-    const isNew=p.discovered_at&&(new Date()-parseLocalDate(p.discovered_at))<2*864e5;
-    return h("a",{href:p.source_url||undefined,target:p.source_url?"_blank":undefined,rel:"noopener",
-      className:"alert-row",style:{width:"100%",display:"flex",textDecoration:"none",color:"inherit"}},
-      h("span",{className:"alert-ic"},p.kind==="new_card"?"💳":"🏷"),
-      h("span",null,
-        isNew?h("span",{style:{color:"var(--green)",fontWeight:800,marginRight:"4px"}},"MỚI "):null,
-        h("b",null,p.title),card?` · ${card.name}`:(p.bank?` · ${p.bank}`:""),
-        days!=null?`: ${days<=0?"hết hạn hôm nay":`còn ${days} ngày`}`:"",
-        p.detail?h("div",{className:"hint",style:{margin:"2px 0 0"}},p.detail):null,
-        p.verified===false?h("span",{style:{color:"var(--warn)",fontSize:"11px",marginLeft:"4px"}},"· CHƯA XÁC MINH"):null));
-  };
-  if(mine.length){
-    w.appendChild(h("div",{className:"ev-section",style:{fontSize:"12px",margin:"6px 0 4px"}},"Thẻ đang theo dõi"));
-    mine.forEach(p=>w.appendChild(row(p)));
+  if(url)act.appendChild(h("a",{href:url,target:"_blank",rel:"noopener",className:"hint",style:{marginLeft:"auto",padding:"8px 4px"}},"Thể lệ ↗"));
+  box.appendChild(act);
+  return box;
+}
+function renderPromoTab(w){
+  pfMaybeLoad();
+  const items=pfItems(),hide=new Set(pfLS(PF_HIDE)),savedIds=new Set((state.promos||[]).map(x=>x.feedId).filter(Boolean));
+  const vis=items.filter(p=>!hide.has(p.id)||savedIds.has(p.id)),hid=items.filter(p=>hide.has(p.id)&&!savedIds.has(p.id));
+  pfSetLS(PF_SEEN,[...new Set([...pfLS(PF_SEEN),...items.map(p=>p.id)])]);
+  w.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"8px",margin:"0 0 8px"}},
+    h("span",{className:"hint",style:{fontSize:"11px"}},"Ưu đãi phát hiện trong 10 ngày gần nhất · quét T2, T4, T6"),
+    h("button",{className:"chip","aria-label":"Tải lại ưu đãi",disabled:!!_pfBusy,onClick:()=>loadPromoFeed()},_pfBusy?"⏳":"🔄")));
+  if(!vis.length)w.appendChild(h("div",{className:"es"},
+    h("div",{className:"es-ic"},"🏷️"),
+    h("div",{className:"es-t"},_pfBusy?"Đang tải…":(_pfCache===null?"Chưa tải được ưu đãi":"Không có ưu đãi mới")),
+    h("div",{className:"es-s"},_pfCache===null?"Cần đăng nhập cloud và có mạng.":"10 ngày gần nhất không có ưu đãi nào cho thẻ đang theo dõi.")));
+  vis.forEach(p=>w.appendChild(pfRow(p,false)));
+  if(hid.length){
+    w.appendChild(h("button",{className:"chip",style:{margin:"6px 0"},onClick:()=>{_pfShowHidden=!_pfShowHidden;render()}},(_pfShowHidden?"▾":"▸")+` ${hid.length} ưu đãi đã ẩn`));
+    if(_pfShowHidden)hid.forEach(p=>w.appendChild(pfRow(p,true)));
   }
-  if(others.length){
-    w.appendChild(h("div",{className:"ev-section",style:{fontSize:"12px",margin:"6px 0 4px"}},"Khác / thẻ mới đáng cân nhắc"));
-    others.slice(0,5).forEach(p=>w.appendChild(row(p)));
-    if(others.length>5)w.appendChild(h("div",{className:"hint",style:{padding:"4px 0"}},`+ ${others.length-5} mục khác`));
-  }
-  return w;
 }
 
 // ── Dữ liệu ──
@@ -7166,7 +7236,7 @@ function renderSheet(app) {
   sh.appendChild(stSection("budget", "Ngân sách theo lĩnh vực",
     budRows.length ? `${budRows.length} lĩnh vực đã đặt${budOver ? ` · ${budOver} vượt` : ""}` : "chưa đặt ngân sách nào", stBudgetBody));
 
-  const promoN = (state.promos || []).filter(p => state.selectedCardIds.includes(p.cardId)).length;
+  const promoN = (state.promos || []).filter(promoTracked).length;
   const closedN = selectedCards().filter(cardClosed).length;
   sh.appendChild(stSection("lifecycle", "Vòng đời thẻ & ưu đãi",
     (promoN || closedN) ? `${promoN} ưu đãi${closedN ? ` · ${closedN} thẻ đã đóng` : ""}` : "chưa có ưu đãi / ngày mở-đóng", stLifecycleBody));
@@ -7279,7 +7349,7 @@ async function inboxLoad(force){
   finally{_inbox.loading=false;_inbox.fetchedAt=Date.now();
     if((_inbox.items||[]).length!==before||state.sheet==="inbox")render()}
 }
-function inboxMaybeLoad(){if(inboxClient()){inboxLoad(false);billsLoad(false);if(!_boLoadedAt||Date.now()-_boLoadedAt>30*60*1000){_boLoadedAt=Date.now();budgetOutLoad()}}}
+function inboxMaybeLoad(){if(inboxClient()){inboxLoad(false);billsLoad(false);if(!_boLoadedAt||Date.now()-_boLoadedAt>30*60*1000){_boLoadedAt=Date.now();budgetOutLoad()}pfMaybeLoad()}}
 var _boLoadedAt=0;
 // ═══ Sao kê từ email (script Gmail → bảng card_bills) → tự điền Dư nợ / TT tối thiểu của kỳ + hạn TT thật ═══
 // Không ghi đè số đã nhập tay. Chỉ áp sao kê còn hạn (hạn TT ≥ hôm nay) để không báo nợ cũ đã trả. Mỗi sao kê áp 1 lần.
