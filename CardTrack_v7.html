@@ -3266,6 +3266,7 @@ function render(){
   requestAnimationFrame(()=>{try{syncDocsLayer()}catch(e){console.error("docs",e)}});
   requestAnimationFrame(()=>{try{inboxMaybeLoad()}catch(e){console.error("inbox",e)}});
   requestAnimationFrame(()=>{try{applyShopRenames()}catch(e){}});
+  requestAnimationFrame(()=>{try{applyCatByMcc()}catch(e){}});
   // iOS Safari đôi khi tự khôi phục scroll sau khi JS chạy → set lại sau khi paint.
   if(viewChanged)requestAnimationFrame(()=>{const c=document.querySelector(".content");if(c)c.scrollTop=targetScroll;});
   if(state.sheet){
@@ -5932,6 +5933,7 @@ function _saveTxn(amt,outOfCycle){
       tx.cardId=state.addCardId;tx.shop=state.addShop.trim();tx.amount=signedAmt;tx.category=state.addCategory;tx.date=state.addDate;
       if(fx)tx.fx=fx;else delete tx.fx;
       if(/^\d{4}$/.test(state.addMcc||""))tx.mcc=state.addMcc;else delete tx.mcc;
+      {const c0=ALL_CARDS.find(c=>c.id===tx.cardId),to=catByMcc(c0,tx);if(to)tx.category=to}
     }
     state.editTxnId=null;state.addShop="";state.addAmount="";state.addMcc="";state.addDate=toLocalDateStr(new Date());
     txaResetForm();
@@ -5941,6 +5943,7 @@ function _saveTxn(amt,outOfCycle){
   const newTx={id:newTxnId(),cardId:state.addCardId,shop:state.addShop.trim(),amount:signedAmt,category:state.addCategory,date:state.addDate};
   if(fx)newTx.fx=fx;
   if(/^\d{4}$/.test(state.addMcc||""))newTx.mcc=state.addMcc;
+  {const c0=ALL_CARDS.find(c=>c.id===newTx.cardId),to=catByMcc(c0,newTx);if(to){showToast(`ℹ️ MCC ${txMcc(newTx)} — thẻ này hoàn theo lĩnh vực "${to}"`);newTx.category=to}}
   state.transactions.unshift(newTx);
   state.addShop="";state.addAmount="";state.addMcc="";
   txaResetForm();
@@ -7347,6 +7350,8 @@ function inboxCardsFor(last4,bank){
 }
 function inboxPickCat(card,shop,emailMcc){
   const has=c=>card&&card.cashbackCategories.some(x=>x.category===c);
+  {const m=/^\d{4}$/.test(emailMcc||"")?emailMcc:(shop&&/^\d{4}$/.test(shop.mcc||"")?shop.mcc:"");
+   if(card&&m){const t=cardMccCatMap(card).get(m);if(t)return t}}   // MCC nằm trong danh sách MCC riêng của thẻ → đúng lĩnh vực ngân hàng hoàn
   const cands=[];
   if(/^\d{4}$/.test(emailMcc||""))mccCatCandidates(emailMcc,[]).forEach(c=>{if(!cands.includes(c))cands.push(c)});   // MCC thật trong email (CIMB) ưu tiên nhất
   if(shop&&shop.category&&CATEGORIES.includes(shop.category)&&!cands.includes(shop.category))cands.push(shop.category);
@@ -7379,6 +7384,7 @@ async function inboxDecide(it,accept){
     const newTx={id:newTxnId(),cardId:e.cardId,shop:(e.shop||it.merchant).trim(),amount:+it.amount,category:e.category||"Khác",date:it.txn_date,src:"email"};
     if(/^\d{4}$/.test(it.mcc||""))newTx.mcc=it.mcc;            // MCC ghi trong email (CIMB) → lưu vào GD
     else if(/^\d{4}$/.test(e.mcc||""))newTx.mcc=e.mcc;
+    {const c0=ALL_CARDS.find(c=>c.id===newTx.cardId),to=catByMcc(c0,newTx);if(to)newTx.category=to}   // ngân hàng hoàn theo MCC
     state.transactions.unshift(newTx);persist();txId=newTx.id;
     // Shop chưa có trong kho + email có MCC → thêm vào kho shop (để lần sau tra MCC / gợi ý thẻ đúng)
     const newMcc=/^\d{4}$/.test(it.mcc||"")?it.mcc:(e.mccManual&&/^\d{4}$/.test(e.mcc||"")?e.mcc:"");
@@ -7731,6 +7737,48 @@ function applyShopRenames(){
     [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const to=map.get(shopKeyC(t.shop));if(to&&t.shop!==to){t.shop=to;n++}}));
     if(n){persist();console.log("[shop-rename] đổi tên "+n+" GD")}
   }catch(e){console.error("applyShopRenames",e)}
+}
+
+// ═══ Lĩnh vực theo MCC: ngân hàng hoàn theo MCC, không theo lĩnh vực người nhập chọn ═══
+// Vd VIB One Card: nhóm "Mua sắm" gồm MCC 5611–5699 (quần áo) → GD MCC 5651 nhập "Thời trang" vẫn được hoàn như "Mua sắm".
+// Chỉ dùng danh sách MCC RIÊNG của thẻ (card.catMcc / onlyMcc / bảng ref_card_mcc_rates) — không đoán theo MCC chung.
+let _cmcCache={sig:"",map:new Map()};
+function cardMccCatMap(card){
+  let sig="";try{sig=String((window.ctRef&&ctRef.getRates?ctRef.getRates():[]).length)}catch{}
+  if(_cmcCache.sig!==sig)_cmcCache={sig,map:new Map()};
+  if(_cmcCache.map.has(card.id))return _cmcCache.map.get(card.id);
+  const m=new Map();
+  (card.cashbackCategories||[]).forEach(c=>{
+    let list=(card.catMcc&&card.catMcc[c.category])||(Array.isArray(c.onlyMcc)&&c.onlyMcc.length?c.onlyMcc:null);
+    if(!list){const r=cardCatMccs(card,c.category);if(r.src==="card")list=r.mccs}
+    (list||[]).forEach(x=>{const k=String(x);if(!m.has(k))m.set(k,c.category)});
+  });
+  _cmcCache.map.set(card.id,m);return m;
+}
+// Trả lĩnh vực nên dùng cho GD theo MCC (null = giữ nguyên)
+function catByMcc(card,tx){
+  if(!card||!tx||tx.category==="Risk_MB")return null;
+  const mcc=txMcc(tx);if(!/^\d{4}$/.test(mcc||""))return null;
+  const map=cardMccCatMap(card),target=map.get(mcc);
+  if(!target||target===tx.category)return null;
+  // Lĩnh vực đang chọn cũng là lĩnh vực có hoàn của thẻ và chứa MCC này → giữ
+  if(map.get(mcc)===tx.category)return null;
+  return target;
+}
+// Quét GD (6 tháng gần nhất) có MCC mà đang để sai lĩnh vực → chuyển đúng lĩnh vực theo MCC của thẻ
+let _catMccSig="";
+function applyCatByMcc(){
+  try{
+    const tx=state.transactions||[],ar=state.txnArchive||[];
+    let rs="";try{rs=String((window.ctRef&&ctRef.getRates?ctRef.getRates():[]).length)}catch{}
+    const sig=tx.length+"|"+ar.length+"|"+(tx[0]&&tx[0].id||"")+"|"+rs;
+    if(sig===_catMccSig)return;_catMccSig=sig;
+    const from=toLocalDateStr(new Date(Date.now()-183*864e5));let n=0;
+    [tx,ar].forEach(list=>list.forEach(t=>{if(!t||(t.date||"")<from||t.catLock)return;
+      const card=ALL_CARDS.find(c=>c.id===t.cardId);const to=catByMcc(card,t);
+      if(to){t.category=to;n++}}));
+    if(n){persist();console.log("[cat-by-mcc] chuyển lĩnh vực "+n+" GD theo MCC");render()}
+  }catch(e){console.error("applyCatByMcc",e)}
 }
 
 // Popup "Chi tiêu lĩnh vực khác": MCC loại trừ (lĩnh vực được hoàn + GD rủi ro MB) và GD trong kỳ tính / không tính
