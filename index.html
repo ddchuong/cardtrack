@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612241446';</script>
+<script>window.CT_BUILD='v202612241454';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -8108,6 +8108,18 @@ function stCloudBody(){
 }
 function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(iso).getTime();if(isNaN(t))return "chưa xác định";const s=(Date.now()-t)/1000;if(isNaN(s))return "chưa xác định";if(s<60)return "vừa xong";if(s<3600)return Math.floor(s/60)+" phút trước";if(s<86400)return Math.floor(s/3600)+" giờ trước";return Math.floor(s/86400)+" ngày trước"}catch{return String(iso||"")}}
 
+
+// Đọc HẾT các dòng của 1 bảng Supabase theo trang 1.000 dòng (mặc định Supabase chỉ trả 1.000 dòng/lần → dữ liệu bị cắt)
+async function selectAllRows(client,table,cols,order){
+  const out=[];
+  for(let from=0;from<200000;from+=1000){
+    let q=client.from(table).select(cols).range(from,from+999);
+    (order||[]).forEach(k=>{q=q.order(k,{ascending:true})});
+    const r=await q;if(r.error)return {data:null,error:r.error};
+    out.push(...(r.data||[]));if(!r.data||r.data.length<1000)break;
+  }
+  return {data:out,error:null};
+}
 /* ═══ ctSync — Supabase cloud sync ═══
    NOTE: Auth uses email + password (signInWithPassword / signUp). Supabase project has
    "Confirm email" ON, so signUp sends a confirmation link — user clicks it once in email,
@@ -8252,7 +8264,7 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
   function readKH(){return readJSONLS("ct7-kvhash",{})}
   async function syncSharedKV(){
     if(!session)return;
-    const {data:rows,error}=await client.from("shared_kv").select("entry_key,data,deleted,updated_at");
+    const {data:rows,error}=await selectAllRows(client,"shared_kv","user_id,entry_key,data,deleted,updated_at",["user_id","entry_key"]);
     if(error){log("kv pull skip (chưa tạo bảng shared_kv?)",error.message||error);return}
     const latest=new Map();
     for(const r of rows||[]){const c=latest.get(r.entry_key);if(!c||String(r.updated_at)>String(c.updated_at))latest.set(r.entry_key,r)}
@@ -8388,7 +8400,7 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
     if(!session)return;
     for(const [key,def] of Object.entries(KEY_MAP)){
       log("pull try",def.table);
-      const {data:rows,error}=await client.from(def.table).select("*");
+      const {data:rows,error}=await selectAllRows(client,def.table,"*",["id"]);   // phân trang (Supabase trả tối đa 1.000 dòng/lần)
       if(error){log("pull err",def.table,error);setStatus("error:pull "+def.table+": "+(error.message||error));throw error}
       const remote=rows||[];
       log("pull got",def.table,remote.length,"rows");
@@ -8721,10 +8733,16 @@ function ctRelTime(iso){try{if(!iso)return "chưa bao giờ";const t=new Date(is
     const c=ensureClient();if(!c||!session){refLog("skip: no session");return false}
     if(!navigator.onLine){refLog("skip: offline");return false}
     try{
+      // Supabase trả tối đa 1.000 dòng/lần → bảng MCC (~2.700 dòng) trước đây bị CẮT, mất ngẫu nhiên MCC của nhiều thẻ.
+      // Đọc theo trang 1.000 dòng, sắp theo khoá chính để không sót / trùng.
+      const fetchAll=async(tbl,order)=>{const out=[];for(let from=0;from<50000;from+=1000){
+        let q=c.from(tbl).select("*").range(from,from+999);order.forEach(k=>{q=q.order(k,{ascending:true})});
+        const r=await q;if(r.error)return {error:r.error};out.push(...(r.data||[]));if(!r.data||r.data.length<1000)break}
+        return {data:out}};
       const [rc,rs,rr]=await Promise.all([
-        c.from("ref_cards").select("*"),
-        c.from("ref_shops").select("*"),
-        c.from("ref_card_mcc_rates").select("*")
+        fetchAll("ref_cards",["id"]),
+        fetchAll("ref_shops",["id"]),
+        fetchAll("ref_card_mcc_rates",["card_id","mcc"])
       ]);
       if(rc.error){refLog("err cards",rc.error);return false}
       if(rs.error){refLog("err shops",rs.error);return false}
