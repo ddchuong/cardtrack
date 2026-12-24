@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612211500';</script>
+<script>window.CT_BUILD='v202612240912';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2141,6 +2141,15 @@ function afStatus(card){
   const need=thr?Math.max(thr-spent,0):0;
   return {d,days,fee,thr,spent,eff,kind,need,perMonth:(kind==="need"&&monthsLeft)?Math.ceil(need/monthsLeft):0,monthsLeft};
 }
+// Như applyAfAuto nhưng KHÔNG hạ số đã nhập: chỉ điền tháng trống / nâng khi số từ GD lớn hơn (dùng cho nút cập nhật tất cả thẻ)
+function applyAfAutoUp(cardId){
+  const c=ALL_CARDS.find(x=>x.id===cardId);if(!c)return 0;
+  const auto=afSpendFromTxns(c),m={...(state.afSpend||{})},cur={...(m[cardId]||{})};
+  let n=0;
+  Object.entries(auto).forEach(([k,v])=>{const r=Math.round(v);if(r>0&&r>(+cur[k]||0)){cur[k]=r;n++}});
+  if(n){m[cardId]=cur;state.afSpend=m;persist()}
+  return n;
+}
 function applyAfAuto(cardId){
   const c=ALL_CARDS.find(x=>x.id===cardId);if(!c)return 0;
   const auto=afSpendFromTxns(c),m={...(state.afSpend||{})},cur={...(m[cardId]||{})};
@@ -3743,6 +3752,18 @@ function renderPTNOverview(w){
   w.appendChild(h("div",{style:{display:"flex",gap:"6px",margin:"4px 0 8px",alignItems:"center",flexWrap:"wrap"}},
     ...[[false,"Thẻ đang theo dõi"],[true,"Tất cả thẻ"]].map(([v,l])=>h("button",{className:"chip"+(_ptnAll===v?" sel":""),onClick:()=>{_ptnAll=v;render()}},l)),
     h("span",{className:"hint",style:{fontSize:"11px"}},"Bấm vào thẻ để xem/nhập chi tiêu từng tháng")));
+  // ⟳ Cập nhật TẤT CẢ thẻ từ giao dịch: chỉ điền tháng còn trống hoặc nâng số khi GD cộng lại LỚN HƠN số đang có
+  // (không hạ số anh đã nhập từ sao kê — app có thể thiếu GD)
+  w.appendChild(h("button",{className:"chip",style:{width:"100%",justifyContent:"center",minHeight:"38px",fontWeight:700,margin:"0 0 10px"},
+    onClick:()=>{
+      const list=withDate;let preview=0;
+      list.forEach(c=>{const auto=afSpendFromTxns(c),cur=((state.afSpend||{})[c.id])||{};Object.entries(auto).forEach(([k,v])=>{const r=Math.round(v);if(r>0&&r>(+cur[k]||0))preview++})});
+      if(!preview){showToast("— Không có tháng nào cần cập nhật");return}
+      askConfirm({title:`Cập nhật chi tiêu PTN cho ${list.length} thẻ?`,
+        body:`Lấy số từ giao dịch đã ghi trong app: điền ${preview} tháng còn trống hoặc đang THẤP hơn số cộng từ giao dịch.\n\nTháng anh đã nhập số lớn hơn (theo sao kê) được GIỮ NGUYÊN.`,
+        okLabel:"Cập nhật tất cả",danger:false,
+        onOk:()=>{let n=0,nc=0;list.forEach(c=>{const k=applyAfAutoUp(c.id);if(k){n+=k;nc++}});buzz(10);showToast(`✓ Đã cập nhật ${n} tháng của ${nc} thẻ`);render()}});
+    }},"⟳ Cập nhật tất cả thẻ từ giao dịch"));
   const grp=(title,list)=>{if(!list.length)return;w.appendChild(h("div",{className:"ev-section"},title));list.forEach(x=>w.appendChild(renderPTNRow(x.c)))};
   grp("⏰ Thu trong 3 tháng tới",sts.filter(x=>x.st.days!=null&&x.st.days<=90));
   grp("📅 3–12 tháng tới",sts.filter(x=>x.st.days>90&&x.st.days<=365));
@@ -7483,6 +7504,11 @@ function renderInboxSheet(app){
     // Dòng 5: ghi chú
     const info=(e.matchedShop?`✓ shop có trong kho${e.mcc?" · MCC "+e.mcc:""}`:(e.emailMcc?`• shop mới · MCC ${e.mcc} (theo email) — sẽ lưu vào kho`:"• shop mới — kiểm tra lĩnh vực"));
     box.appendChild(h("div",{style:{fontSize:"12px",color:e.noShop&&!e.shop?"var(--warn)":"var(--text3)",marginBottom:"4px"}},(e.noShop&&!e.shop?"✍️ Email không ghi tên shop — gõ tên shop & chọn lĩnh vực (xem app ngân hàng)":info)+(!e.nCards?" · ⚠ thẻ không có trong app":"")));
+    // Lĩnh vực của thẻ chỉ hoàn cho một số MCC (onlyMcc) mà MCC này không nằm trong đó → báo trước, tránh tưởng được hoàn
+    {const cd=card&&card.cashbackCategories.find(x=>x.category===e.category);
+     if(cd&&Array.isArray(cd.onlyMcc)&&cd.onlyMcc.length&&/^\d{4}$/.test(e.mcc||"")&&!cd.onlyMcc.map(String).includes(e.mcc))
+       box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--red)",fontWeight:700,marginBottom:"6px"}},
+         `⛔ MCC ${e.mcc} không được hoàn: ${e.category} của thẻ này chỉ nhận MCC ${cd.onlyMcc.join(", ")}`));}
     if(dup)box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--warn)",fontWeight:700,marginBottom:"6px"}},
       `⚠ Có thể đã nhập: ${dup.shop} ${money(Math.abs(dup.amount))} · ${fmtDateVi(dup.date)}`));
     // Dòng 6: nút
