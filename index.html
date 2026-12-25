@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612251132';</script>
+<script>window.CT_BUILD='v202612251641';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -3169,6 +3169,12 @@ function renderAssetRow(a){
       h("div",{style:{fontSize:"12px",color:"var(--text3)",marginTop:"2px",fontFamily:"var(--font-mono)",whiteSpace:"nowrap",fontWeight:"600"}},"Gốc "+money(cost),pctStr)));
 }
 
+// "6,8" / "6.8" → 6.8; có cả 2 dấu ("1.234,5") → dấu đứng sau cùng là dấu thập phân. Rỗng/không đọc được → null.
+function parseDec(v){
+  let t=String(v==null?"":v).trim();const i=Math.max(t.lastIndexOf(","),t.lastIndexOf("."));
+  if(i>=0)t=t.slice(0,i).replace(/[.,]/g,"")+"."+t.slice(i+1);
+  if(!/\d/.test(t))return null;const n=+t;return isNaN(n)?null:n;
+}
 function renderAssetForm(item,type){
   const isEdit=!!item;
   // Working object = nháp được lưu (state.assetDraft) → sống sót qua re-render/reload. Khởi tạo nếu chưa có
@@ -3218,11 +3224,15 @@ function renderAssetForm(item,type){
             inp.value=a[key]!=null?fmtAmtDisplay(String(a[key])):"";save("ct7-assetdraft",a);buzz(6)}},lbl));
       });
       w.appendChild(qr);
+    }else if(opts.dec){
+      // Số lẻ (lãi suất, số lượng): KHÔNG dùng type="number" — bàn phím iPhone vùng VN chỉ có dấu ",", ô number coi "6,8" là
+      // không hợp lệ và trả về rỗng → mất số khi lưu. Dùng text + tự đọc cả "," lẫn ".".
+      w.appendChild(h("input",{type:"text",inputMode:"decimal",autocomplete:"off",style:inpStyle,placeholder:opts.ph||"",
+        value:a[key]!=null?String(a[key]).replace(".",","):"",
+        onInput:e=>{const c=e.target.value.replace(/[^\d.,]/g,"");if(c!==e.target.value)e.target.value=c;a[key]=parseDec(c);commit()}}));
     }else{
       const at={type:opts.type||"text",style:inpStyle,value:a[key]!=null?a[key]:"",placeholder:opts.ph||"",
-        onInput:e=>{a[key]=opts.type==="number"?(e.target.value===""?null:+e.target.value):e.target.value;commit()}};
-      if(opts.step)at.step=opts.step;
-      if(opts.type==="number")at.inputMode="decimal";
+        onInput:e=>{a[key]=e.target.value;commit()}};
       w.appendChild(h("input",at));
     }
   }
@@ -3233,7 +3243,7 @@ function renderAssetForm(item,type){
   fld("Ngày mở/mua","open_date",{type:"date",onSet:()=>{recomputeMaturity();render()}});
   if(type==="savings"){
     fld("Số tiền gốc","amount",{money:true,ph:"500.000.000"});
-    fld("Lãi suất (%/năm)","rate_pct",{type:"number",step:"0.01",ph:"6.5"});
+    fld("Lãi suất (%/năm)","rate_pct",{dec:true,ph:"6,5"});
     fld("Kỳ hạn","tenor",{num:true,onSet:()=>{recomputeMaturity();render()},select:[
       {v:"",l:"— nhập kỳ hạn —"},{v:"1",l:"1 tháng"},{v:"3",l:"3 tháng"},{v:"6",l:"6 tháng"},
       {v:"9",l:"9 tháng"},{v:"12",l:"12 tháng"},{v:"13",l:"13 tháng"},{v:"18",l:"18 tháng"},{v:"24",l:"24 tháng"},{v:"36",l:"36 tháng"}]});
@@ -3246,12 +3256,12 @@ function renderAssetForm(item,type){
     if(a.auto_roll)w.appendChild(h("div",{className:"hint",style:{marginTop:"4px",fontSize:"12px"}},
       "Đến ngày đáo hạn, app tự mở kỳ mới cùng kỳ hạn "+(a.tenor?a.tenor+" tháng":"")+(a.auto_roll==="both"?", số gốc kỳ mới = gốc + lãi kỳ trước":", số gốc giữ nguyên")+". Lãi suất có thể khác — sửa lại sau khi tái tục."));
   }else if(type==="gold"){
-    fld("Số lượng","qty",{type:"number",step:"0.01",ph:"1"});
+    fld("Số lượng","qty",{dec:true,ph:"1"});
     fld("Đơn vị","unit",{select:[{v:"chỉ",l:"chỉ"},{v:"lượng",l:"lượng"}],onSet:()=>render()});
     fld("Giá mua (mỗi "+(a.unit||"chỉ")+")","purchase_price",{money:true,ph:"7.500.000"});
     fld("Giá hiện tại (mỗi "+(a.unit||"chỉ")+")","current_price",{money:true,ph:"7.900.000"});
   }else if(type==="fund"){
-    fld("Số CCQ","qty",{type:"number",step:"0.01",ph:"1000"});
+    fld("Số CCQ","qty",{dec:true,ph:"1000"});
     fld("NAV mua","purchase_price",{money:true,ph:"22.800"});
     fld("NAV hiện tại","current_price",{money:true,ph:"24.500"});
   }
