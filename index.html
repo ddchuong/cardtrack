@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612251022';</script>
+<script>window.CT_BUILD='v202612251132';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -3325,7 +3325,7 @@ function render(){
   app.appendChild(renderHeader());
   // Only play the entrance animation when the actual view changes (tab / detail /
   // add-mode) — not on every in-view state update, which previously caused flicker.
-  const viewSig=state.tab+"|"+(state.detailCardId||"")+"|"+(state.addMode||"")+"|"+(state.ptnCardId||"");
+  const viewSig=state.tab+"|"+(state.detailCardId||"")+"|"+(state.addMode||"")+"|"+(state.ptnCardId||"")+"|"+(state.tab==="advice"?_plMode:"");
   const viewChanged=viewSig!==_lastView;
   const content=h("div",{className:"content"+(viewChanged?" anim":"")});
   // Tổng quan → chi tiết thẻ: nhớ vị trí cuộn của Tổng quan; bấm ‹ quay lại → trả về đúng chỗ thẻ đó (không nhảy lên đầu)
@@ -3344,16 +3344,15 @@ function render(){
   if(showCalBanner())content.appendChild(renderCalBanner());
   switch(state.tab){
     case"home":content.appendChild(state.detailCardId?renderCardDetail():renderHomeTab());break;
-    case"advice":content.appendChild(renderAdviceTab());break;
+    case"advice":content.appendChild(renderAdviceTab());if(docsOpen())content.style.overflow="hidden";break;   // BH: chỉ tài liệu tự cuộn (1 thanh cuộn)
     case"txns":content.appendChild(renderTxnTab());break;
     case"alerts":{const pc=state.ptnCardId?ALL_CARDS.find(c=>c.id===state.ptnCardId):null;if(state.ptnCardId&&!pc)state.ptnCardId=null;content.appendChild(pc?renderPTNDetail(pc):renderAlertsTab());break;}
     case"assets":content.appendChild(renderAssetsTab());break;
-    case"docs":content.appendChild(renderDocsTab());content.style.overflow="hidden";break;   // chỉ tài liệu tự cuộn (1 thanh cuộn)
     case"add":content.appendChild(renderAddTab());break;
     default:state.tab="home";content.appendChild(renderHomeTab());
   }
   app.appendChild(content);
-  if(state.tab!=="add"&&state.tab!=="docs")app.appendChild(renderFab());
+  if(state.tab!=="add"&&!docsOpen())app.appendChild(renderFab());
   app.appendChild(renderTabBar());
   content.scrollTop=targetScroll;
   requestAnimationFrame(()=>{try{syncDocsLayer()}catch(e){console.error("docs",e)}});
@@ -3387,7 +3386,7 @@ function renderHeader(){
 // 4 tab + FAB thay cho 7 tab. "Chọn thẻ"/backup → settings sheet; PTN → gộp vào tab Nhắc.
 const TABS=[{key:"home",label:"Tổng quan",icon:"🏠"},{key:"advice",label:"Tra cứu",icon:"⚡"},
             {key:"txns",label:"Giao dịch",icon:"🧾"},{key:"alerts",label:"Nhắc",icon:"⏰"},
-            {key:"assets",label:"Tài sản",icon:"💰"},{key:"docs",label:"BH",icon:"🛡️"}];
+            {key:"assets",label:"Tài sản",icon:"💰"}];
 function goTab(key){buzz(8);setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB
 function renderTabBar(){
   const bar=h("nav",{className:"tab-bar","aria-label":"Điều hướng chính"});
@@ -4128,11 +4127,12 @@ let _stConfirmOff = null;   // cardId đang chờ xác nhận bỏ chọn
 
 // ═══ CONFIRM SHEET — thay window.confirm (trong PWA standalone, alert hệ thống hiện
 // tiêu đề origin, không style được và chặn toàn bộ UI) ═══
-// ═══ Tab "BH" — tài liệu riêng tư của gia đình (vd bảng tóm tắt BHXH) ═══
+// ═══ Mục "🛡️ BH" trong tab Tra cứu — tài liệu riêng tư của gia đình (vd bảng tóm tắt BHXH) ═══
 // Nội dung lưu ở Supabase bảng private_docs (chỉ household đọc được) — KHÔNG nằm trong repo/GitHub Pages public.
 // Hiển thị trong iframe sandbox (allow-scripts, KHÔNG allow-same-origin) → chạy đủ tương tác nhưng không đọc được
 // phiên đăng nhập / localStorage của CardTrack. Iframe nằm ở lớp cố định ngoài #app nên không bị tạo lại khi app re-render
 // (giữ nguyên số đang nhập trong bảng tính).
+function docsOpen(){return state.tab==="advice"&&_plMode==="docs"}
 const _docs={list:null,sel:null,status:"",loading:false,fetched:false,full:false};
 function docsCacheGet(id){try{return JSON.parse(localStorage.getItem("ctdoc-"+id)||"null")}catch{return null}}
 function docsCacheSet(id,o){try{localStorage.setItem("ctdoc-"+id,JSON.stringify(o))}catch{}}
@@ -4141,8 +4141,8 @@ async function docsLoad(){
   if(_docs.loading)return;
   if(!_docs.list){try{_docs.list=JSON.parse(localStorage.getItem("ctdoc-list")||"null")}catch{}}
   const c=docsClient();
-  if(!c){_docs.status=_docs.list?"offline":"auth";_docs.fetched=true;if(state.tab==="docs")render();return}
-  _docs.loading=true;_docs.status="loading";if(state.tab==="docs")render();
+  if(!c){_docs.status=_docs.list?"offline":"auth";_docs.fetched=true;if(docsOpen())render();return}
+  _docs.loading=true;_docs.status="loading";if(docsOpen())render();
   try{
     const r=await c.from("private_docs").select("id,title,updated_at").order("title");
     if(r.error)throw r.error;
@@ -4151,7 +4151,7 @@ async function docsLoad(){
     await docsEnsureHtml(c,_docs.sel);
     _docs.status="";
   }catch(e){_docs.status="err:"+(e&&e.message||e)}
-  finally{_docs.loading=false;_docs.fetched=true;if(state.tab==="docs")render()}
+  finally{_docs.loading=false;_docs.fetched=true;if(docsOpen())render()}
 }
 async function docsEnsureHtml(c,id){
   if(!id)return;const meta=(_docs.list||[]).find(d=>d.id===id);if(!meta)return;
@@ -4250,7 +4250,7 @@ function docsFixHtml(html){
 function syncDocsLayer(){
   let layer=document.getElementById("ct-docs-layer");
   const ca=_docs.sel?docsCacheGet(_docs.sel):null;
-  const show=state.tab==="docs"&&state.onboarded&&!state.sheet&&!!ca&&_docs.status!=="auth";
+  const show=docsOpen()&&state.onboarded&&!state.sheet&&!!ca&&_docs.status!=="auth";
   if(!show){if(layer)layer.style.display="none";return}
   if(!layer){
     layer=document.createElement("div");layer.id="ct-docs-layer";
@@ -4715,7 +4715,7 @@ function txnListNode(txns,opts){
 /*@FRAG:planner*/
 // ═══ FRAGMENT: planner — tab "Nên quẹt" (4.14 Planner cả tháng, đa thẻ) ═══
 // Sở hữu: renderAdviceTab + MỌI adv* (thay hàm cùng tên đã merge trước đó từ fragment "advice").
-// Thêm segmented "1 giao dịch" | "Kế hoạch tháng" ở đầu tab. Nhánh "1 giao dịch" GIỮ NGUYÊN
+// Segmented đầu tab: "Quẹt thẻ nào" (1 thẻ / chia nhiều thẻ) | BH | Tra MCC | Shop. Nhánh 1 thẻ GIỮ NGUYÊN
 // 100% logic/markup cũ (số tiền → chip lĩnh vực → đáp án 1 GD + tra shop). Nhánh mới "pl*".
 //
 // Hook cho fragment "points" (miles): advValueLine(card,cat,amt) — points có thể ĐỊNH NGHĨA LẠI
@@ -4730,7 +4730,8 @@ function txnListNode(txns,opts){
 
 
 // ── biến module (KHÔNG persist — xem chú thích đầu file) ──
-let _plMode="txn";        // "txn" | "split" | "mcc" | "addshop"
+let _plMode="txn";        // "txn" | "docs" | "mcc" | "addshop"
+let _plSplit=false;       // trong mục "Quẹt thẻ nào": false = quẹt 1 thẻ, true = chia nhiều thẻ (chung ô số tiền + lĩnh vực)
 
 // Autofocus ô số tiền chỉ khi màn còn trống (chưa gõ gì) và không đang gõ ở input khác —
 // tránh cướp focus giữa lúc người dùng đang gõ ô tìm shop.
@@ -4786,23 +4787,29 @@ function shopFilterRank(q,list,getTexts){
 function renderAdviceTab(){
   const w=h("div",null);
   const cards=selectedCards();
+  // ── Segmented: quẹt thẻ nào (1 thẻ / chia nhiều thẻ), tài liệu BH, tra MCC, thêm shop ──
+  const seg=h("div",{className:"seg"});
+  [["txn","💳 Quẹt thẻ"],["docs","🛡️ BH"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
+    seg.appendChild(h("button",{className:"seg-btn"+(_plMode===k?" on":""),
+      onClick:()=>{if(_plMode!==k){_plMode=k;render()}}},l)));
+  w.appendChild(seg);
+
+  if(_plMode==="docs"){w.appendChild(renderDocsTab());return w}   // xem được cả khi chưa chọn thẻ
   if(!cards.length){
     w.appendChild(h("div",{className:"es"},h("div",{className:"es-ic"},"💳"),
       h("div",{className:"es-t"},"Chưa chọn thẻ nào"),
       h("div",{className:"es-s"},"Vào ⚙ ở header để chọn thẻ đang theo dõi")));
     return w;
   }
-
-  // ── Segmented: tư vấn tức thời 1 giao dịch, kế hoạch cả tháng, hoặc tra MCC/shop ──
-  const seg=h("div",{className:"seg"});
-  [["txn","1 giao dịch"],["split","✂️ Chia khoản lớn"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
-    seg.appendChild(h("button",{className:"seg-btn"+(_plMode===k?" on":""),
-      onClick:()=>{if(_plMode!==k){_plMode=k;render()}}},l)));
-  w.appendChild(seg);
-
-  if(_plMode==="split"){w.appendChild(splitBranch(cards));return w}
   if(_plMode==="mcc"){w.appendChild(advMccLookup());return w}
   if(_plMode==="addshop"){w.appendChild(advAddShop());return w}
+
+  // ── 0. QUẸT 1 THẺ HAY CHIA NHIỀU THẺ ──
+  const mw=h("div",{className:"chip-row",role:"group","aria-label":"Cách quẹt",style:{margin:"0 0 12px"}});
+  [[false,"💳 Quẹt 1 thẻ"],[true,"✂️ Chia nhiều thẻ"]].forEach(([v,l])=>mw.appendChild(h("button",{
+    className:"chip"+(_plSplit===v?" sel":""),"aria-pressed":String(_plSplit===v),
+    onClick:()=>{if(_plSplit!==v){_plSplit=v;buzz(6);render()}}},l)));
+  w.appendChild(mw);
 
   // ── 1. SỐ TIỀN TRƯỚC TIÊN ──
   const pAmt=parseAmount(state.advAmt),validAmt=!isNaN(pAmt)&&pAmt>0;
@@ -4830,6 +4837,8 @@ function renderAdviceTab(){
   cats.forEach(c=>cw.appendChild(h("button",{className:"chip"+(state.advCat===c?" sel":""),
     onClick:()=>setState({advCat:c})},(CAT_ICONS[c]||"📦")+" "+c)));
   w.appendChild(cw);
+
+  if(_plSplit){w.appendChild(splitBranch(cards,cats));return w}
 
   // ── 3. ĐÁP ÁN ──
   const rw=h("div",{id:"adv-result"});advRenderResult(rw);w.appendChild(rw);
@@ -4997,22 +5006,11 @@ function splMccCats(mcc){
   const c=mccCatCandidates(mcc,sc);return c.length?c:["Khác"];
 }
 function splMccCat(mcc,cats){return splMccCats(mcc).find(c=>cats.includes(c))||null}
-function splitBranch(cards){
+// Số tiền + lĩnh vực dùng CHUNG với phần "Quẹt 1 thẻ" (state.advAmt / state.advCat); đổi 1 trong 2 → bỏ kết quả cũ.
+function splitBranch(cards,cats){
   const w=h("div",null);
-  w.appendChild(h("p",{className:"hint",style:{marginTop:"0"}},"Chia 1 khoản chi lớn (học phí, bảo hiểm, đồ điện máy…) ra nhiều lần quẹt trên các thẻ để được hoàn nhiều nhất."));
-  // Số tiền
-  const pAmt=parseAmount(_spl.amt),okAmt=!isNaN(pAmt)&&pAmt>0;
-  const amtIn=h("input",{type:"text",inputmode:"numeric",className:"input input-amt",id:"spl-amt",placeholder:"0",autocomplete:"off",
-    value:fmtAmtDisplay(_spl.amt),onInput:e=>amtMaskInput(e,f=>{_spl.amt=f;_spl.res=null},()=>{const v=parseAmount(_spl.amt),ec=document.getElementById("spl-amt-echo");if(ec)ec.textContent=(!isNaN(v)&&v>0)?`= ${fmt(v)}${NBSP}₫`:""})});
-  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"spl-amt"},"Tổng số tiền cần chi"),amtIn,
-    h("div",{id:"spl-amt-echo",className:"amt-echo"},okAmt?`= ${fmt(pAmt)}${NBSP}₫`:"")));
-  // Lĩnh vực
-  const cats=[...new Set(cards.flatMap(c=>c.cashbackCategories.map(x=>x.category)))].sort((a,b)=>a.localeCompare(b,'vi'));
-  if(!_spl.cat||!cats.includes(_spl.cat))_spl.cat=cats.includes("Giáo dục")?"Giáo dục":cats[0];
-  w.appendChild(h("label",{className:"lbl"},"Lĩnh vực"));
-  const cw=h("div",{className:"cat-filter scroll-x"});
-  [_spl.cat,...cats.filter(c=>c!==_spl.cat)].forEach(c=>cw.appendChild(h("button",{className:"chip"+(_spl.cat===c?" sel":""),onClick:()=>{_spl.cat=c;_spl.res=null;render()}},(CAT_ICONS[c]||"📦")+" "+c)));
-  w.appendChild(cw);
+  if(_spl.amt!==state.advAmt||_spl.cat!==state.advCat){_spl.amt=state.advAmt;_spl.cat=state.advCat;_spl.res=null}
+  w.appendChild(h("p",{className:"hint",style:{marginTop:"0"}},"Chia khoản chi lớn (học phí, bảo hiểm, đồ điện máy…) ra nhiều lần quẹt trên các thẻ để được hoàn nhiều nhất."));
   // Số lần quẹt
   w.appendChild(h("label",{className:"lbl",style:{marginTop:"10px",display:"block"}},"Quẹt tối đa mấy thẻ"));
   const nw=h("div",{className:"chip-row"});
@@ -5022,7 +5020,7 @@ function splitBranch(cards){
   const mccIn=h("input",{type:"text",inputmode:"numeric",maxlength:"4",className:"input",id:"spl-mcc",placeholder:"VD: 8220 (để trống nếu chưa biết)",value:_spl.mcc,
     onInput:e=>{_spl.mcc=e.target.value.replace(/[^\d]/g,"").slice(0,4);e.target.value=_spl.mcc;_spl.res=null;
       // Đủ 4 số → tự chọn lĩnh vực theo MCC (giống Tra MCC), tránh tính theo lĩnh vực mặc định (Giáo dục) sai MCC
-      if(_spl.mcc.length===4){const c=splMccCat(_spl.mcc,cats);if(c&&c!==_spl.cat){_spl.cat=c;render();setTimeout(()=>{const el=document.getElementById("spl-mcc");if(el){el.focus();try{el.setSelectionRange(4,4)}catch{}}},0)}}}});
+      if(_spl.mcc.length===4){const c=splMccCat(_spl.mcc,cats);if(c&&c!==_spl.cat){state.advCat=c;render();setTimeout(()=>{const el=document.getElementById("spl-mcc");if(el){el.focus();try{el.setSelectionRange(4,4)}catch{}}},0)}}}});
   w.appendChild(h("div",{className:"fg",style:{marginTop:"10px"}},h("label",{className:"lbl",htmlFor:"spl-mcc"},"MCC của nơi quẹt (nếu biết)"),mccIn));
   if(_spl.mcc.length===4){
     const mc=splMccCats(_spl.mcc);
@@ -5060,7 +5058,7 @@ function splitBranch(cards){
     setTimeout(()=>{const el=document.getElementById("spl-res");if(el)el.scrollIntoView({behavior:"smooth",block:"start"})},60);
   }},"Tính phương án tốt nhất")));
   // Kết quả
-  const r=_spl.res;
+  const r=_spl.res,out=h("div",{id:"spl-out"});w.appendChild(out);
   if(r&&r.opts){
     const sel=Math.min(_spl.sel||0,r.opts.length-1),o=r.opts[sel];
     // ── Danh sách option ──
@@ -5076,7 +5074,7 @@ function splitBranch(cards){
         h("div",{style:{fontSize:"12px",color:"var(--text2)",marginTop:"3px"}},
           op.rows.map(x=>`${shortCardName(x.card)} ${fmtK(x.amt)}`).join(" · ")+(i>0&&diff<0?`  (ít hơn ${fmtK(-diff)})`:""))));
     });
-    w.appendChild(ol);
+    out.appendChild(ol);
     // ── Chi tiết option đang chọn ──
     const box=h("div",{style:{border:"1px solid var(--accentBorder)",borderRadius:"12px",padding:"12px",marginTop:"4px",background:"color-mix(in srgb,var(--accent) 10%,var(--bg2))"}});   // nền xanh nhạt để tách khỏi danh sách option
     box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"8px"}},
@@ -5101,15 +5099,15 @@ function splitBranch(cards){
     });
     box.appendChild(h("div",{style:{borderTop:"1px solid var(--border)",paddingTop:"8px",fontSize:"13px",color:"var(--text2)"}},
       `Cashback thẻ: ${money(o.cb)}`+(o.promo>0?` · KM theo đợt: ${money(o.promo)}`:"")+(o.bonus>0?` · Miễn PTN: ${money(o.bonus)}`:"")));
-    w.appendChild(box);
+    out.appendChild(box);
     if(r.blocked&&r.blocked.length){
       const bb=h("div",{style:{marginTop:"10px",padding:"10px 12px",borderRadius:"10px",border:"1px dashed var(--border2)"}},
         h("div",{style:{fontSize:"13px",fontWeight:700,marginBottom:"4px"}},`Thẻ có hoàn ${_spl.cat} nhưng chưa được tính:`));
       r.blocked.forEach(b=>bb.appendChild(h("div",{className:"hint",style:{fontSize:"12px",marginTop:"3px"}},
         h("b",null,`${shortCardName(b.card)} •${b.card.last4}: `),b.why)));
-      w.appendChild(bb);
+      out.appendChild(bb);
     }
-    w.appendChild(h("p",{className:"hint",style:{marginTop:"8px"}},
+    out.appendChild(h("p",{className:"hint",style:{marginTop:"8px"}},
       `Ước tính cho ngày quẹt ${fmtDateVi(r.date)}, theo kỳ sao kê chứa ngày đó và giao dịch đã nhập; chia theo bước ${fmtK(r.step)}. Đã gồm KM nhân hệ số theo ngày và KM chi vượt mốc đang chạy. Kiểm tra hạn mức thẻ và MCC thực tế trước khi quẹt.`));
   }
   return w;
@@ -5120,6 +5118,7 @@ function advRecalc(){
   const pAmt=parseAmount(state.advAmt),validAmt=!isNaN(pAmt)&&pAmt>0;
   const ec=document.getElementById("adv-amt-echo");
   if(ec)ec.textContent=validAmt?`= ${fmt(pAmt)}${NBSP}₫`:"";
+  if(_plSplit){_spl.amt=state.advAmt;_spl.res=null;const o=document.getElementById("spl-out");if(o)o.innerHTML=""}   // đổi số tiền → kết quả chia cũ không còn đúng
   const r=document.getElementById("adv-result");
   if(r){r.innerHTML="";advRenderResult(r)}
 }
