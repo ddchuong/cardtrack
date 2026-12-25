@@ -7258,6 +7258,11 @@ function pfUnsave(p,quiet){
     showToastUndo("Đã gỡ khỏi thẻ",()=>{const ids=new Set(old.map(x=>x.id));state.promos=[...(state.promos||[]).filter(x=>!ids.has(x.id)),...old];
       old.forEach(x=>{try{window.ctSync&&ctSync.untombstone("ct7-promos",x.id)}catch{}});persist();render()})}
 }
+// Ngân hàng xét ưu đãi theo TỪNG khách hàng → thẻ (C) và thẻ (T) lưu thành 2 mục riêng, không cộng lẫn giao dịch của 2 người
+function pfOwnerGroups(ids){
+  const T=ids.filter(id=>/\(T\)/.test((ALL_CARDS.find(c=>c.id===id)||{}).name||"")),C=ids.filter(id=>!T.includes(id));
+  return [C.length?{sfx:"",ids:C}:null,T.length?{sfx:"-T",ids:T}:null].filter(Boolean);
+}
 function pfSave(p,ids){
   if(!ids.length){showToast("Chọn ít nhất 1 thẻ");return}
   pfUnsave(p,true);
@@ -7265,7 +7270,7 @@ function pfSave(p,ids){
   const mk=(id,list)=>({id,feedId:p.id,cardId:list[0],cardIds:list,title:p.title,start:p.start_date||p.discovered_at||toLocalDateStr(new Date()),end,
     note:p.detail||null,url:p.source_url||null,...(track?{track}:{}),...(prog&&end?{prog:{...prog,cardIds:list}}:{})});
   // Thể lệ tính RIÊNG từng thẻ (extra.per_card) → mỗi thẻ 1 mục; mặc định tính gộp → 1 mục gắn nhiều thẻ
-  const add=x.per_card?ids.map(id=>mk("pf-"+p.id+"-"+id,[id])):[mk("pf-"+p.id,ids)];
+  const add=x.per_card?ids.map(id=>mk("pf-"+p.id+"-"+id,[id])):pfOwnerGroups(ids).map(g=>mk("pf-"+p.id+g.sfx,g.ids));
   add.forEach(a=>{try{window.ctSync&&ctSync.untombstone("ct7-promos",a.id)}catch{}});
   state.promos=[...(state.promos||[]),...add];
   _pfPick=null;persist();buzz(10);render();showToast("✓ Đã lưu vào "+ids.length+" thẻ");
