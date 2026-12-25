@@ -663,6 +663,9 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 .st-lc-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);
   padding:var(--s3);margin-bottom:var(--s2)}
 .st-lc-head{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3)}
+.sheet input[type=date]{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.st-lc-grid>*,.st-promo-dates>*{min-width:0}
+@media(max-width:374px){.header{padding-left:10px;padding-right:10px;gap:6px}.header-title{font-size:15px}.header-right{gap:4px}.header .hbadge{font-size:12px;padding:3px 6px}.theme-btn{flex-shrink:0}}
 .st-lc-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-bottom:var(--s2)}
 .st-promo-add{background:var(--bg3);border:1px dashed var(--border2);border-radius:var(--radius-sm);
   padding:var(--s3);margin-bottom:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
@@ -920,7 +923,7 @@ let ALL_CARDS=[
     afWaive:"Miễn nếu chi ≥80tr/năm; nếu không charge 399K vào Tháng 9/2027"},
 
   // ── HDB Visa EZ Gold (calendar month) ──
-  {id:"hdb-4497",name:"HDB Visa EZ",network:"Visa",last4:"4497",cardNum:"498767****4497",stmtDay:20,dueDay:4,color:"#ED1C24",
+  {id:"hdb-4497",minPayout:50000,name:"HDB Visa EZ",network:"Visa",last4:"4497",cardNum:"498767****4497",stmtDay:20,dueDay:4,color:"#ED1C24",
     cashbackCategories:[
       {"category":"Online","rate":0.06,"maxCashback":200000,"maxSpend":3333333,"hiRate":0.1,"hiMaxCashback":400000,"hiMaxSpend":4000000},
       {"category":"Ẩm thực","rate":0.04,"maxCashback":100000,"maxSpend":2500000,"hiRate":0.08,"hiMaxCashback":200000,"hiMaxSpend":2500000,"label":"Ăn uống (5811/5812/5813/5814/5462)"}
@@ -1010,7 +1013,7 @@ let ALL_CARDS=[
     annualFee:880000,afNext:"2027-03",afWaive:"Deal with bank (Alo)"},
 
   // ── Sacombank Uniq 4499 ──
-  {id:"sacom-4499",name:"Sacom Uniq (C)",network:"Visa",last4:"4499",cardNum:"436438****4499",stmtDay:5,dueDay:27,color:"#0054A4",
+  {id:"sacom-4499",minPayout:10000,name:"Sacom Uniq (C)",network:"Visa",last4:"4499",cardNum:"436438****4499",stmtDay:5,dueDay:27,color:"#0054A4",
     cashbackCategories:[
       {"category":"Siêu thị","rate":0.2,"maxCashback":300000,"maxSpend":1500000},
       {"category":"Di chuyển","rate":0.2,"maxCashback":300000,"maxSpend":1500000}
@@ -1025,7 +1028,7 @@ let ALL_CARDS=[
     excludeMcc:["6211","7800","7801","7802","9406","7995","5944","4900"]},
 
   // ── Sacombank Uniq 3007 (stmtDay=27, dueDay=22) ──
-  {id:"sacom-3007",name:"Sacom Uniq (T)",network:"Visa",last4:"3007",cardNum:"436438****3007",stmtDay:27,dueDay:22,color:"#0054A4",
+  {id:"sacom-3007",minPayout:10000,name:"Sacom Uniq (T)",network:"Visa",last4:"3007",cardNum:"436438****3007",stmtDay:27,dueDay:22,color:"#0054A4",
     cashbackCategories:[
       {"category":"Siêu thị","rate":0.2,"maxCashback":300000,"maxSpend":1500000},
       {"category":"Di chuyển","rate":0.2,"maxCashback":300000,"maxSpend":1500000}
@@ -1060,15 +1063,15 @@ let ALL_CARDS=[
   // ── CIMB Revi Preferred (KH Ưu tiên) — 5 lĩnh vực 20%, ngưỡng 800K/lĩnh vực, max 200K/lĩnh vực ──
   {id:"cimb-6379",name:"CIMB Revi Preferred",network:"Visa",last4:"6379",cardNum:"472626****6379",stmtDay:25,dueDay:8,color:"#A3123C",
     cashbackCategories:[
-      {"category":"Di chuyển","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"onlyMcc":["4121"]},
-      {"category":"Siêu thị","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"onlyMcc":["5411","5499"]},
-      {"category":"Mua sắm","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"label":"Mua sắm (POS & online)","onlyMcc":["5262","5311","5611","5621","5641","5651","5691"]},
-      {"category":"Du lịch","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000},
-      {"category":"Giáo dục","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"label":"Giáo dục (nhóm tự chọn trên OCTO)","onlyMcc":["8211","8220","8299"]}
+      {"category":"Di chuyển","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiCatMin":2000000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"onlyMcc":["4121"]},
+      {"category":"Siêu thị","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiCatMin":2000000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"onlyMcc":["5411","5499"]},
+      {"category":"Mua sắm","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiCatMin":2000000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"label":"Mua sắm (POS & online)","onlyMcc":["5262","5311","5611","5621","5641","5651","5691"]},
+      {"category":"Du lịch","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiCatMin":2000000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000},
+      {"category":"Giáo dục","rate":0.2,"maxCashback":200000,"maxSpend":1000000,"catMin":800000,"hiCatMin":2000000,"hiRate":0.2,"hiMaxCashback":400000,"hiMaxSpend":2000000,"label":"Giáo dục (nhóm tự chọn trên OCTO)","onlyMcc":["8211","8220","8299"]}
     ],
     minSpend:10000000,
     calendarMonth:true,
-    note:"KM Preferred Q4/2026 (01/10–31/12/2026): cố định Di chuyển (4121), Siêu thị (5411, 5499), Mua sắm (5262, 5311, 5611, 5621, 5641, 5651, 5691), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838) + 1 nhóm tự chọn trên OCTO (anh chọn Giáo dục: 8211, 8220, 8299). Tổng chi 10–<50tr/tháng: 20% mỗi nhóm tối đa 200K, phải chi ≥800K/nhóm; ≥50tr: tối đa 400K/nhóm nhưng phải chi ≥2tr/nhóm (app vẫn dùng ngưỡng 800K). Tổng tối đa 2tr/tháng. Tháng dương lịch. Thể lệ Q1/2027 chưa công bố.",
+    note:"KM Preferred Q4/2026 (01/10–31/12/2026): cố định Di chuyển (4121), Siêu thị (5411, 5499), Mua sắm (5262, 5311, 5611, 5621, 5641, 5651, 5691), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838) + 1 nhóm tự chọn trên OCTO (anh chọn Giáo dục: 8211, 8220, 8299). Tổng chi 10–<50tr/tháng: 20% mỗi nhóm tối đa 200K, phải chi ≥800K/nhóm; ≥50tr: tối đa 400K/nhóm nhưng phải chi ≥2tr/nhóm. Tổng tối đa 2tr/tháng. Tháng dương lịch. Thể lệ Q1/2027 chưa công bố.",
     annualFee:0,
     afNext:"2027-08",
     afWaive:"Miễn phí — KH Ưu tiên",
@@ -1142,7 +1145,7 @@ let ALL_CARDS=[
     afWaive:"là Khách hàng Priority/Private (nếu không: miễn khi chi 250tr năm trước)"},
 
   // ── Agribank Lộc Việt (Napas nội địa) — KM 8% mọi GD, max 400K/tháng đến 31/03/2027 ──
-  {id:"agri-2289",name:"Agribank Lộc Việt",network:"Napas",last4:"2289",cardNum:"970405******2289",stmtDay:0,dueDay:0,color:"#AE1C3F",
+  {id:"agri-2289",minPayout:5000,name:"Agribank Lộc Việt",network:"Napas",last4:"2289",cardNum:"970405******2289",stmtDay:0,dueDay:0,color:"#AE1C3F",
     cashbackCategories:[
       {"category":"Siêu thị","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
       {"category":"Ẩm thực","rate":0.08,"maxCashback":400000,"maxSpend":5000000},
@@ -1198,7 +1201,7 @@ let ALL_CARDS=[
     sharedCats:["Giáo dục","Mua sắm","Bảo hiểm","Du lịch","Nước ngoài"],
     pickOptions:["Giáo dục","Mua sắm","Bảo hiểm","Du lịch","Nước ngoài"],pickCount:3,pickDefault:["Giáo dục","Mua sắm","Bảo hiểm"],
     note:"VIB One Card Signature — hoàn 9% cho tối đa 3 nhóm anh chọn mỗi kỳ (trong 5 nhóm: Mua sắm/Du lịch/Giáo dục/Bảo hiểm/Chi tiêu nước ngoài); trần 1.500.000 ĐIỂM/kỳ sao kê dùng chung (chạm trần khi chi ~16,7tr đúng nhóm). Điểm 1đ=1đ, đổi trên MyVIB. Đổi nhóm 1 lần/kỳ (hiệu lực NGAY khi đổi, không hồi tố điểm đã hưởng). Tính theo MCC thực. Mua sắm KHÔNG gồm siêu thị/điện máy/ăn uống/Grab (chỉ thời trang, giày, túi, trang sức, mỹ phẩm, nhà sách, bách hóa, duty free, bán buôn); Bảo hiểm chỉ MCC 6300 & chủ thẻ là người mua; Giáo dục phải quẹt POS; Nước ngoài chỉ POS/contactless ở nước ngoài bằng ngoại tệ. PHÒNG CHỜ: 4 lượt/chu kỳ phí thường niên (hạng Signature, thẻ đã kích hoạt) + thêm 1 lượt mỗi 30tr chi tiêu nước ngoài (không giới hạn, tính trong cùng chu kỳ PTN). Trả góp 0% cho 1 GD ≥5tr. Miễn PTN năm đầu nếu chi ≥9tr + ≥2 GD trong 30 ngày đầu. Thẻ của chị Tiên.",
-    annualFee:2999000,afNext:"2027-12",afWaive:"9tr + ≥2 giao dịch trong 30 ngày đầu (năm đầu)"},
+    annualFee:2999000,afNext:"2027-12",afWaive:"Năm đầu: đã đạt điều kiện miễn. Từ năm 2: chưa rõ điều kiện"},
 
   // ── Techcombank Visa Eco (thẻ xanh) — Bảo hiểm & Giáo dục 3%, GD ≥1tr ──
   {id:"tcb-eco",name:"TCB Visa Eco",network:"Visa",last4:"7652",cardNum:"457353****7652",stmtDay:20,dueDay:5,color:"#2E8B57",
@@ -1404,7 +1407,10 @@ function fmtAmtDisplay(v){
 }
 // Gắn mask nhóm nghìn khi gõ vào 1 ô input số tiền, giữ đúng caret. store(f) nhận chuỗi đã format.
 function amtMaskInput(e,store,after){
-  const el=e.target,old=el.value,caret=el.selectionStart;
+  const el=e.target;
+  {const m=/^([\d.]+)\s*(k|t|m)$/i.exec(el.value.trim());   // gõ tắt: 500k → 500.000 · 2t(r) → 2.000.000
+   if(m){el.value=fmtAmtDisplay(m[1])+(/k/i.test(m[2])?".000":".000.000");el.setSelectionRange(el.value.length,el.value.length)}}
+  const old=el.value,caret=el.selectionStart;
   const digitsBefore=old.slice(0,caret).replace(/[^\d]/g,"").length;
   const f=fmtAmtDisplay(old);
   el.value=f;store(f);
@@ -1496,7 +1502,7 @@ function afSpentTotal(card){const m=(state.afSpend||{})[card.id]||{};if(+m._tota
 // Ngưỡng chi tiêu để miễn PTN (parse "50tr/năm"→50tr); trả null nếu điều kiện không theo tiền
 // Miễn PTN theo HẠNG khách hàng (KH Ưu tiên / Inspire / Priority) — không xét doanh số
 function afWaiveMember(card){return !!(card&&card.afWaive&&/^\s*(miễn phí\s*[—-]|là khách hàng|miễn\s*[—-])/i.test(card.afWaive))}
-function afWaiveThreshold(card){if(!card.afWaive||afWaiveMember(card))return null;const m=card.afWaive.match(/(\d+(?:[.,]\d+)?)\s*tr/i);return m?Math.round(parseFloat(m[1].replace(",","."))*1e6):null;}
+function afWaiveThreshold(card){if(!card.afWaive||afWaiveMember(card))return null;const m=card.afWaive.replace(/\d[\d.,]*\s*tr[^;.]*ngày đầu[^;.]*/gi,"").match(/(\d+(?:[.,]\d+)?)\s*tr/i);return m?Math.round(parseFloat(m[1].replace(",","."))*1e6):null;}
 let _afSpendSyncTimer=null;
 function setAfSpend(cardId,key,amt){
   const m={...(state.afSpend||{})};m[cardId]={...(m[cardId]||{})};
@@ -1578,7 +1584,7 @@ function isCatActive(card,ct,category){
 // Khi tổng chi tiêu kỳ >= tierThreshold → dùng bậc cao.
 function cycleSpendTotal(card,ct){return Math.max(ct.reduce((s,t)=>s+t.amount,0),0)}
 // card.tierCats: mốc bậc chỉ tính chi tiêu của các lĩnh vực này (vd HDB EZCard: chỉ online + ăn uống hợp lệ)
-function tierSpend(card,ct){return card.tierCats?Math.max(ct.filter(t=>card.tierCats.includes(t.category)).reduce((s,t)=>s+t.amount,0),0):cycleSpendTotal(card,ct)}
+function tierSpend(card,ct){return card.tierCats?Math.max(ct.filter(t=>card.tierCats.includes(t.category)&&!isCardExcluded(card,t)).reduce((s,t)=>s+t.amount,0),0):cycleSpendTotal(card,ct)}
 function tierHi(card,ct){return !!(card.tierThreshold&&tierSpend(card,ct)>=card.tierThreshold)}
 // Hạng hội viên hiện tại (VIB MAX): rate/max theo hạng đã chọn, override cả spend-tier
 function memberTier(card){
@@ -1597,6 +1603,8 @@ function promoOn(card,ct){
 function effRate(card,ct,cb){const mt=memberTier(card);if(mt)return mt.rate;if(promoOn(card,ct)&&cb.promoRate!=null)return cb.promoRate;return tierHi(card,ct)&&cb.hiRate!=null?cb.hiRate:cb.rate}
 function effMaxCb(card,ct,cb){const mt=memberTier(card);if(mt)return mt.max;if(promoOn(card,ct)&&cb.promoMaxCashback!=null)return cb.promoMaxCashback;return tierHi(card,ct)&&cb.hiMaxCashback!=null?cb.hiMaxCashback:cb.maxCashback}
 function effMaxSpend(card,ct,cb){const mt=memberTier(card);if(mt)return Math.round(mt.max/mt.rate);if(promoOn(card,ct)&&cb.promoMaxSpend!=null)return cb.promoMaxSpend;return tierHi(card,ct)&&cb.hiMaxSpend!=null?cb.hiMaxSpend:cb.maxSpend}
+// Ngưỡng chi tối thiểu của lĩnh vực; bậc cao có thể đòi ngưỡng khác (CIMB Preferred ≥50tr: 2tr/nhóm thay vì 800K)
+function effCatMin(card,ct,cb){return (tierHi(card,ct)&&cb.hiCatMin!=null?cb.hiCatMin:cb.catMin)||0}
 function effSharedMax(card,ct){const mt=memberTier(card);if(mt)return mt.max;if(promoOn(card,ct)&&card.promoSharedMax!=null)return card.promoSharedMax;return tierHi(card,ct)&&card.hiSharedMaxCashback!=null?card.hiSharedMaxCashback:card.sharedMaxCashback}
 
 // ═══ CASHBACK CALC ═══
@@ -1605,9 +1613,11 @@ function effSharedMax(card,ct){const mt=memberTier(card);if(mt)return mt.max;if(
 // nên app báo có cashback trong khi thực tế là 0 — và con số sai đó bị archive vĩnh viễn.
 // Chi tiêu "lĩnh vực khác" (MB JCB Ultimate từ 09/10/2026): GD thuộc lĩnh vực KHÔNG có trong cashbackCategories của thẻ.
 // Lưu ý: app không phân biệt MCC rủi ro (vận tải/tiền mặt/chứng khoán/cờ bạc) — người dùng tự không nhập các GD đó vào "Khác".
-function otherSpendTotal(card,ct){const cats=new Set((card.cashbackCategories||[]).map(c=>c.category));return Math.max(ct.filter(t=>!cats.has(t.category)&&!isRiskMb(t)).reduce((s,t)=>s+t.amount,0),0)}
+function otherSpendTotal(card,ct){const cats=new Set((card.cashbackCategories||[]).map(c=>c.category));return Math.max(ct.filter(t=>(!cats.has(t.category)||catMccBlocked(card,t))&&!isRiskMb(t)).reduce((s,t)=>s+t.amount,0),0)}
+// Chi tiêu tính cho mốc TỐI THIỂU của kỳ: mọi GD trừ GD thuộc MCC loại trừ của thẻ (vd VietinBank không tính xăng, điện nước)
+function minSpendTotal(card,ct){return (card.excludeMcc||[]).length?cycleSpendTotal(card,ct.filter(t=>!isCardExcluded(card,t))):cycleSpendTotal(card,ct)}
 function minSpendMet(card,ct){
-  if(card.minSpend>0&&cycleSpendTotal(card,ct)<card.minSpend)return false;
+  if(card.minSpend>0&&minSpendTotal(card,ct)<card.minSpend)return false;
   if(card.minOtherSpend>0&&otherSpendTotal(card,ct)<card.minOtherSpend)return false;
   return true;
 }
@@ -1638,7 +1648,8 @@ function isCardExcluded(card,tx){
 // ═══ Hết ngân sách / kết thúc kỳ KM (promo_feed kind 'budget_out', script Gmail đọc trang KM của bank) ═══
 // Lưu localStorage "ct7-budget-out" để dùng offline; bộ nhớ đệm theo thẻ cho nhanh (gọi trong vòng tính CB).
 let _boCache=null;
-function _boAll(){if(_boCache)return _boCache;try{_boCache=JSON.parse(localStorage.getItem("ct7-budget-out")||"[]")||[]}catch{_boCache=[]}return _boCache}
+function _boAll(){if(_boCache)return _boCache;try{_boCache=JSON.parse(localStorage.getItem("ct7-budget-out")||"[]")}catch{_boCache=[]}
+  _boCache=(Array.isArray(_boCache)?_boCache:[]).filter(b=>b&&b.card_id&&typeof b.start_date==="string"&&typeof b.end_date==="string");return _boCache}
 function _boOf(cardId){return _boAll().filter(b=>b.card_id===cardId)}
 function budgetOutHit(card,tx){const d=tx&&tx.date;if(!d)return false;return _boOf(card.id).some(b=>d>=b.start_date&&d<=b.end_date)}
 async function budgetOutLoad(){
@@ -1659,7 +1670,7 @@ function budgetOutSection(){
   const box=h("div",{className:"alert-box"});
   list.slice(0,5).forEach(b=>{const card=ALL_CARDS.find(c=>c.id===b.card_id),today=toLocalDateStr(new Date());
     const now=b.start_date<=today&&today<=b.end_date;
-    box.appendChild(h("a",{className:"alert-row",href:b.source_url||"#",target:"_blank",rel:"noopener",style:{textDecoration:"none",color:"inherit"}},
+    box.appendChild(h("a",{className:"alert-row",href:/^https:\/\//i.test(b.source_url||"")?b.source_url:undefined,target:"_blank",rel:"noopener",style:{textDecoration:"none",color:"inherit"}},
       h("span",{className:"alert-ic"},"⛔"),
       h("span",null,h("b",null,card?card.name:b.card_id),
         `: ${now?"ĐANG ":""}hết ngân sách KM — GD ${fmtDateVi(b.start_date)} → ${fmtDateVi(b.end_date)} không được hoàn`+(now?" (đừng dùng thẻ này cho tới hết kỳ)":""))));
@@ -1675,9 +1686,14 @@ function eligibleTxns(card,ct){
 // Lĩnh vực chỉ nhận một số MCC (cashbackCategories[].onlyMcc, vd VietinBank Siêu thị chỉ 5411):
 // GD có MCC biết rõ mà không thuộc danh sách → không tính CB cho lĩnh vực đó (MCC chưa rõ thì vẫn tính).
 function catMccBlocked(card,tx){
-  const d=card&&card.cashbackCategories&&card.cashbackCategories.find(c=>c.category===tx.category);
-  if(!d||!Array.isArray(d.onlyMcc)||!d.onlyMcc.length)return false;
-  const m=txMcc(tx);return !!m&&!d.onlyMcc.map(String).includes(m);
+  const l=ownMccList(card,tx.category);if(!l)return false;
+  const m=txMcc(tx);return !!m&&!l.includes(m);
+}
+// Danh sách MCC được hoàn của 1 lĩnh vực theo thể lệ thẻ: onlyMcc, hoặc card.catMcc (Sacom UNIQ, MB Ultimate). null = không giới hạn
+function ownMccList(card,cat){
+  const d=card&&card.cashbackCategories&&card.cashbackCategories.find(c=>c.category===cat);if(!d)return null;
+  const l=(Array.isArray(d.onlyMcc)&&d.onlyMcc.length)?d.onlyMcc:(card.catMcc&&card.catMcc[cat]);
+  return Array.isArray(l)&&l.length?l.map(String):null;
 }
 function calcCatSpendNet(card,ct,cat){return eligibleTxns(card,ct).filter(tx=>tx.category===cat&&!catMccBlocked(card,tx)).reduce((s,t)=>s+t.amount,0)}
 function calcCatSpend(card,ct,cat){return Math.max(calcCatSpendNet(card,ct,cat),0)}
@@ -1687,7 +1703,7 @@ function calcCatCbRaw(card,ct,cat){
   const cb=card.cashbackCategories.find(c=>c.category===cat);
   if(!cb||!isCatActive(card,ct,cat))return 0;
   // Ngưỡng chi theo lĩnh vực (vd CIMB "chi Siêu thị từ 400K"): dưới ngưỡng → lĩnh vực này chưa sinh CB.
-  if(cb.catMin>0&&calcCatSpend(card,ct,cat)<cb.catMin)return 0;
+  if(calcCatSpend(card,ct,cat)<effCatMin(card,ct,cb))return 0;
   return Math.min(calcCatSpend(card,ct,cat)*effRate(card,ct,cb),effMaxCb(card,ct,cb));
 }
 // CB thực nhận của 1 lĩnh vực: = 0 nếu kỳ chưa đạt tổng chi tiêu tối thiểu.
@@ -1764,7 +1780,7 @@ function catCbAt(card,list,full,cat){
   if(!def||!isCatActive(card,full,cat))return 0;
   // Kẹp về 0: hoàn tiền (amount âm) làm giảm chi tiêu lĩnh vực nhưng không sinh CB âm ở cấp lĩnh vực
   const sp=Math.max(eligibleTxns(card,list).filter(t=>t.category===cat&&!catMccBlocked(card,t)).reduce((a,t)=>a+t.amount,0),0);
-  if(def.catMin>0&&sp<def.catMin)return 0;   // ngưỡng chi theo lĩnh vực
+  if(sp<effCatMin(card,full,def))return 0;   // ngưỡng chi theo lĩnh vực
   return Math.min(sp*effRate(card,full,def),effMaxCb(card,full,def));
 }
 // Tổng CB tính trên tập con `list`, nhưng rate/cap/tier lấy theo cả kỳ `full`
@@ -1800,18 +1816,21 @@ function maxCardCb(card){
   return t;
 }
 // Estimate marginal cashback for spending `amt` in `cat` on `card` right now
-function estTxnCb(card,cat,amt,excludeId){
+// info={mcc,shop} (tuỳ chọn): GD dự kiến có MCC bị loại / ngoài danh sách của lĩnh vực → CB 0, mccBad=true
+function estTxnCb(card,cat,amt,excludeId,info){
   const def=card.cashbackCategories.find(c=>c.category===cat);
   if(!def)return{has:false,cb:0};
   const ct0=excludeId?getCycleTxns(card).filter(t=>t.id!==excludeId):getCycleTxns(card);
+  const estTx={id:"tx-est",cardId:card.id,category:cat,amount:amt,date:toLocalDateStr(new Date()),...(info||{})};
+  const exBad=!!info&&isCardExcluded(card,estTx),mccBad=exBad||(!!info&&catMccBlocked(card,estTx));
   // Ngữ cảnh đánh giá rate/cap PHẢI bao gồm chính giao dịch đang xét: một giao dịch 12tr
   // tự nó đẩy kỳ lên bậc cao, trước đây bị báo giá theo bậc thấp → tư vấn sai thẻ.
-  const ct=amt>0?[...ct0,{id:"tx-est",cardId:card.id,category:cat,amount:amt,date:toLocalDateStr(new Date())}]:ct0;
+  const ct=amt>0?[...ct0,estTx]:ct0;
   const active=isCatActive(card,ct,cat);
   const lockCat=card.firstCatOnly?getActiveCat(card,ct):null;
   const belowMinTxn=!!(card.minTxnAmount&&amt>0&&amt<card.minTxnAmount);
-  const cycleSpend=ct0.reduce((s,t)=>s+t.amount,0);   // chi tiêu ĐÃ có, chưa gồm giao dịch dự kiến
-  const minNotMet=card.minSpend>0&&(cycleSpend+amt)<card.minSpend;
+  const cycleSpend=minSpendTotal(card,ct0);   // chi tiêu ĐÃ có, chưa gồm giao dịch dự kiến
+  const minNotMet=card.minSpend>0&&(cycleSpend+(exBad?0:amt))<card.minSpend;
   const minRemain=card.minSpend>0?Math.max(card.minSpend-cycleSpend,0):0;
   let cb=0,remCap=0;
   if(active){
@@ -1832,10 +1851,11 @@ function estTxnCb(card,cat,amt,excludeId){
       cb=Math.max(catCbAt(card,ct,ct,cat)-catCbAt(card,ct0,ct,cat),0);
     }
   }
+  if(mccBad)cb=0;
   const catSpendNow=calcCatSpend(card,ct0,cat);
-  const catMinNotMet=!!(def.catMin>0&&catSpendNow+Math.max(amt,0)<def.catMin);
-  const catMinRemain=def.catMin>0?Math.max(def.catMin-catSpendNow,0):0;
-  return{has:true,cb:Math.max(cb,0),active,lockCat,belowMinTxn,minNotMet,minRemain,remCap,rate:effRate(card,ct,def),maxCb:effMaxCb(card,ct,def),def,catMin:def.catMin||0,catMinNotMet,catMinRemain};
+  const cMin=effCatMin(card,ct,def),catMinNotMet=!!(cMin>0&&catSpendNow+Math.max(amt,0)<cMin);
+  const catMinRemain=cMin>0?Math.max(cMin-catSpendNow,0):0;
+  return{has:true,cb:Math.max(cb,0),mccBad,exBad,active,lockCat,belowMinTxn,minNotMet,minRemain,remCap,rate:effRate(card,ct,def),maxCb:effMaxCb(card,ct,def),def,catMin:cMin,catMinNotMet,catMinRemain};
 }
 // Sort key for the advisor (higher = better card to use now)
 function rankAdv(e){if(!e.active||e.belowMinTxn)return -1;return e.minNotMet?e.cb*0.5:e.cb}
@@ -1844,7 +1864,7 @@ function cardAlerts(){
   const out=[];
   selectedCards().forEach(c=>{
     const ct=getCycleTxns(c),sp=ct.reduce((s,t)=>s+t.amount,0),dEnd=daysUntilCycleEnd(c);
-    const minGap=c.minSpend>0?Math.max(c.minSpend-sp,0):0;
+    const minGap=c.minSpend>0?Math.max(c.minSpend-minSpendTotal(c,ct),0):0;
     if(minGap>0&&dEnd<=7){
       out.push({card:c,type:"min",days:dEnd,msg:`còn thiếu ${fmtK(minGap)} để đạt tối thiểu · ${dEnd}d hết kỳ`});
     }else if(minGap===0){
@@ -1863,7 +1883,7 @@ function renderOtherSpendRow(card,ct){
   if(!card.minOtherSpend||card.minOtherSpend<=0)return null;
   const os=otherSpendTotal(card,ct),need=card.minOtherSpend,met=os>=need,pct=Math.min(os/need*100,100);
   const cats0=new Set((card.cashbackCategories||[]).map(c=>c.category));
-  const risk=ct.filter(t=>!cats0.has(t.category)&&isRiskMb(t)).reduce((a,t)=>a+t.amount,0);
+  const risk=ct.filter(t=>(!cats0.has(t.category)||catMccBlocked(card,t))&&isRiskMb(t)).reduce((a,t)=>a+t.amount,0);
   return h("div",{className:"minspend-row "+(met?"met":"unmet")},
     h("div",{className:"minspend-head"},
       h("span",{className:"minspend-label",role:"button",tabIndex:0,title:"Xem MCC loại trừ & GD trong kỳ",style:{cursor:"pointer",textDecoration:"underline dotted",textUnderlineOffset:"3px"},
@@ -1876,7 +1896,7 @@ function renderOtherSpendRow(card,ct){
 }
 function renderMinSpendRow(card,ct){
   if(!card.minSpend||card.minSpend<=0)return null;
-  const ts=ct.reduce((s,t)=>s+t.amount,0);
+  const ts=minSpendTotal(card,ct),exAmt=Math.round(cycleSpendTotal(card,ct)-ts);
   const pct=Math.min(ts/card.minSpend*100,100);
   const met=ts>=card.minSpend;
   const remaining=Math.max(card.minSpend-ts,0);
@@ -1891,7 +1911,8 @@ function renderMinSpendRow(card,ct){
     h("div",{className:"minspend-sub"},
       met
         ? "✓ Đã đạt mức chi tiêu tối thiểu — cashback được kích hoạt"
-        : `Còn thiếu ${fmtK(remaining)} để kích hoạt cashback`
+        : `Còn thiếu ${fmtK(remaining)} để kích hoạt cashback`,
+      exAmt>0?` · ${fmtK(exAmt)} thuộc MCC loại trừ, không tính`:""
     )
   );
   return row;
@@ -1915,7 +1936,7 @@ function renderMemberTierRow(card){
 // Spend-tier progress row (cards with card.tierThreshold: rate/cap jumps at threshold)
 function renderTierRow(card,ct){
   if(!card.tierThreshold)return null;
-  const sp=cycleSpendTotal(card,ct),hi=tierHi(card,ct),pct=Math.min(sp/card.tierThreshold*100,100);
+  const sp=tierSpend(card,ct),hi=tierHi(card,ct),pct=Math.min(sp/card.tierThreshold*100,100);
   return h("div",{className:"minspend-row "+(hi?"met":"unmet")},
     h("div",{className:"minspend-head"},
       h("span",{className:"minspend-label"},"Bậc chi tiêu"),
@@ -1942,8 +1963,8 @@ function renderCbRow(card,ct,cb,shared,ts,detail){
   const sharedFull=!!(inShared&&shared.isFull);
   const capShown=capEff>0?capEff:emc;            // tránh hiện "0 / 0" khi max chung đã bị lĩnh vực khác dùng hết
   const isFull=active&&(sharedFull||(capEff>0&&earned/capEff>=0.995));
-  const minNotMet=card.minSpend>0&&ts<card.minSpend;
-  const catMinNotMet=cb.catMin>0&&cs<cb.catMin;
+  const minNotMet=card.minSpend>0&&minSpendTotal(card,ct)<card.minSpend;
+  const cMin=effCatMin(card,ct,cb),catMinNotMet=cMin>0&&cs<cMin;
   // Chưa đạt ngưỡng chi của lĩnh vực (catMin): CB thực = 0, nhưng thanh vẫn hiện phần "tiềm năng" theo chi tiêu hiện có (mờ)
   const potential=(active&&catMinNotMet&&cs>0)?Math.min(cs*er,capShown):0;
   const pct=isFull?100:(capShown>0?Math.min((earned>0?earned:potential)/capShown*100,100):0);
@@ -1958,7 +1979,7 @@ function renderCbRow(card,ct,cb,shared,ts,detail){
   const foot=[];
   if(!active)foot.push(h("span",null,"Kỳ này không áp dụng"));
   else if(capOtherUsed)foot.push(h("span",null,"Max chung của thẻ đã dùng hết ở lĩnh vực khác"));
-  else if(catMinNotMet)foot.push(h("span",null,`Kích hoạt CB: `,h("strong",{style:{color:"var(--accent)"}},`${fmtTight(cs)}/${fmtTight(cb.catMin)}`)));
+  else if(catMinNotMet)foot.push(h("span",null,`Kích hoạt CB: `,h("strong",{style:{color:"var(--accent)"}},`${fmtTight(cs)}/${fmtTight(cMin)}`)));
   else if(isFull)foot.push(h("span",null,`Đã chi ${fmtK(cs)} — kín hạn mức`));
   else foot.push(h("span",null,`Chi thêm `,h("strong",{style:{color:"var(--green)"}},fmtTight(remSpend)),` → +`,h("strong",{style:{color:"var(--green)"}},fmtTight(remCb))));
   return h("div",{className:"cb-row"+(active?"":" off")},
@@ -2063,7 +2084,21 @@ function recMonthlyTotal(){
 // ── Sinh giao dịch tự động từ trả góp + định kỳ ──
 // Chỉ sinh cho ngày <= hôm nay. Mỗi lần sinh gắn provKey duy nhất nên KHÔNG BAO GIỜ tạo lại.
 const REC_BACKFILL_MONTHS=12;
+// id của GD tự sinh = theo mã trả góp/định kỳ + kỳ → hai máy cùng sinh một kỳ vẫn ra 1 dòng sau khi đồng bộ.
+// Trước 24/12/2026 id là ngẫu nhiên theo máy → đã có thể trùng: gỡ bản trùng y hệt (cùng kỳ, thẻ, ngày, số tiền), giữ 1.
+function dropDupDerived(){
+  const seen=new Map(),del=new Set();
+  allTxns().filter(t=>t.provKey).sort((a,b)=>String(a.id)<String(b.id)?-1:1).forEach(t=>{
+    const k=[t.provKey,t.cardId,t.date,t.amount].join("|");if(seen.has(k))del.add(t.id);else seen.set(k,t.id)});
+  if(!del.size)return 0;
+  const ks=new Map();(state.txnArchive||[]).filter(t=>del.has(t.id)).forEach(t=>{const k=cycleKeyOfTxn(t);if(k)ks.set(k.c.id+"|"+k.cs,[k,cycleTxnCount(k)])});
+  state.transactions=state.transactions.filter(t=>!del.has(t.id));state.txnArchive=(state.txnArchive||[]).filter(t=>!del.has(t.id));
+  ks.forEach(([k,n])=>refreshHistory(k,n));
+  del.forEach(id=>{try{window.ctSync&&ctSync.tombstone("ct7-txns",id)}catch{}});
+  persist();return del.size;
+}
 function materializeDue(){
+  dropDupDerived();
   const today=toLocalDateStr(new Date());
   const have=new Set(allTxns().map(t=>t.provKey).filter(Boolean));
   const add=[];
@@ -2073,7 +2108,7 @@ function materializeDue(){
       const pk="ins:"+ins.id+":"+k.no;
       if(k.date<=today&&!have.has(pk)){
         have.add(pk);
-        add.push({id:newTxnId(),cardId:ins.cardId,shop:ins.shop||"Trả góp",
+        add.push({id:"tx-ins-"+ins.id+"-"+k.no,cardId:ins.cardId,shop:ins.shop||"Trả góp",
           category:ins.category||"Khác",amount:k.amount,date:k.date,
           insId:ins.id,provKey:pk,note:`Trả góp ${k.no}/${ins.months}`});
       }
@@ -2088,7 +2123,7 @@ function materializeDue(){
       const pk="rec:"+rec.id+":"+ds.slice(0,7);
       if(ds<=today&&!have.has(pk)){
         have.add(pk);
-        add.push({id:newTxnId(),cardId:rec.cardId,shop:rec.shop||"Định kỳ",
+        add.push({id:"tx-rec-"+rec.id+"-"+ds.slice(0,7),cardId:rec.cardId,shop:rec.shop||"Định kỳ",
           category:rec.category||"Khác",amount:rec.amount||0,date:ds,
           recId:rec.id,provKey:pk,note:"Định kỳ"});
       }
@@ -2333,7 +2368,19 @@ function utilOf(card){
 function utilHotCards(){return selectedCards().map(c=>({card:c,u:utilOf(c)})).filter(x=>x.u&&x.u.hot)}
 
 // ═══ STORAGE ═══
-function load(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb}catch{return fb}}
+// Dữ liệu sai kiểu (vd danh sách mà lại là số) → dùng mặc định thay vì làm trắng màn hình; bản hỏng cất ở ct7-cache-bad-*
+const _isObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x),_isStr=x=>typeof x==="string",_isDay=x=>_isStr(x)&&/^\d{4}-\d{2}-\d{2}/.test(x);
+const _isTxn=x=>_isObj(x)&&_isDay(x.date)&&isFinite(x.amount);
+const LOAD_ROW={"ct7-sel":_isStr,"ct7-paid":_isStr,"ct7-noevt":_isStr,"ct7-caladded":_isStr,"ct7-txns":_isTxn,"ct7-txn-archive":_isTxn,
+  "ct7-events":x=>_isObj(x)&&_isDay(x.date),"ct7-ins":x=>_isObj(x)&&_isDay(x.startDate),"ct7-rec":_isObj,"ct7-promos":_isObj,"ct7-assets":_isObj,"ct7-history":x=>_isObj(x)&&_isStr(x.cardId)};
+function load(k,fb){
+  try{const raw=localStorage.getItem(k);if(!raw)return fb;
+    const v=JSON.parse(raw),bad=()=>{try{localStorage.setItem("ct7-cache-bad-"+k,raw)}catch{}};
+    if(Array.isArray(fb)){if(!Array.isArray(v)){bad();return fb}
+      const ok=v.filter(LOAD_ROW[k]||(x=>x!=null));if(ok.length!==v.length)bad();return ok}
+    if(fb&&typeof fb==="object"&&(!v||typeof v!=="object"||Array.isArray(v))){bad();return fb}
+    if(typeof fb==="string"&&typeof v!=="string")return fb;
+    return v}catch{return fb}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 function getTheme(){return load("ct7-theme","dark")}
 function setTheme(t){save("ct7-theme",t);document.documentElement.setAttribute("data-theme",t);document.querySelector('meta[name="theme-color"]').content=t==="light"?"#f6f7f9":"#07090f";render()}
@@ -2366,7 +2413,8 @@ function exportCSV(){
     rows.push([tx.date,c?c.name:tx.cardId,c?(c.cardNum||"****"+c.last4):"",c?bankKeyOf(c):"",
       tx.shop||"",tx.category,Math.round(tx.amount),c?Math.round(calcTxnCb(tx,c,txCycleTxns(c,tx))):0,cs]);
   });
-  const esc=v=>{v=String(v==null?"":v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const esc=v=>{if(typeof v==="string"&&/^[=+\-@\t]/.test(v))v="'"+v;   // chặn Excel hiểu tên shop là công thức
+    v=String(v==null?"":v);return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const csv="\uFEFF"+rows.map(r=>r.map(esc).join(";")).join("\r\n"); // BOM + ; để Excel VN mở đúng
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
@@ -2431,6 +2479,8 @@ function _applyImport(d,S,A,_badCount){
         if(typeof d.onboarded==="boolean")state.onboarded=d.onboarded;
         if(d.theme==="light"||d.theme==="dark")setTheme(d.theme);
         if(d.migrations)Object.entries(d.migrations).forEach(([k,v])=>save(k,v));
+        try{if(window.ctSync&&ctSync.revive)[["ct7-txns",[...state.transactions,...state.txnArchive]],["ct7-ins",state.installments],["ct7-rec",state.recurring],["ct7-promos",state.promos],["ct7-assets",state.assets]]
+          .forEach(([k,l])=>ctSync.revive(k,(l||[]).map(x=>x&&x.id).filter(Boolean)))}catch{}
         persist();
         showToast(_badCount?`⚠ Đã import, bỏ ${_badCount} dòng lỗi`:"✓ Đã import backup");render();
       }catch{showToast("⚠ File backup không hợp lệ")}
@@ -2497,6 +2547,7 @@ let state={
 // Bỏ thẻ BIDV JCB 9999, thêm BIDV Cashback Online 1768 vào danh sách theo dõi (1 lần).
 (function migrate202608(){
   if(load("ct7-mig-1768",false))return;
+  if(localStorage.getItem("ct7-sel")===null){save("ct7-mig-1768",true);return}   // máy mới: không chọn sẵn thẻ nào
   state.selectedCardIds=state.selectedCardIds.filter(id=>id!=="bidv-9999");
   if(!state.selectedCardIds.includes("bidv-1768"))state.selectedCardIds.push("bidv-1768");
   state.transactions=(state.transactions||[]).filter(tx=>tx.cardId!=="bidv-9999");
@@ -2637,7 +2688,8 @@ function purgeOldTxns(){
   const pd=(state.paidDues||[]).filter(k=>{const p=k.split("|");const d=p[p.length-1];
     return !/^\d{4}-\d{2}-\d{2}$/.test(d)?true:d>=toLocalDateStr(now)});
   const pdChanged=pd.length!==(state.paidDues||[]).length;state.paidDues=pd;
-  if(drop.length){archiveCycles(drop);pushArchive(drop);state.transactions=keep}
+  if(drop.length){archiveCycles(drop);pushArchive(drop);state.transactions=keep;
+    const ks=new Map();drop.forEach(t=>{const k=cycleKeyOfTxn(t);if(k)ks.set(k.c.id+"|"+k.cs,k)});ks.forEach(k=>archiveCycles(txCycleTxns(k.c,{date:k.cs})))}
   if(drop.length||pdChanged)persist();
 }
 // Toàn bộ giao dịch đã biết (kỳ hiện tại + kho lưu trữ) — dùng cho tab GD, CSV, đối chiếu
@@ -2710,16 +2762,30 @@ function showToastUndo(msg,onUndo){
   _toastTimer=setTimeout(()=>{t.classList.remove("show");_lastDeleted=null},4500);
 }
 // Delete a transaction with a 4.5s undo window
+function findTxn(id){return state.transactions.find(t=>t.id===id)||(state.txnArchive||[]).find(t=>t.id===id)}
+// Lịch sử theo kỳ (state.history) của kỳ chứa GD vừa sửa/xoá trong kho lưu trữ → tính lại.
+// nBefore = số GD của kỳ trước khi đổi; bản lịch sử có nhiều GD hơn (GD cũ đã bị dọn) thì giữ nguyên.
+function cycleKeyOfTxn(tx){const c=ALL_CARDS.find(x=>x.id===tx.cardId);return c?{c,cs:toLocalDateStr(cycleStart(c,parseLocalDate(tx.date)))}:null}
+function cycleTxnCount(k){return k?txCycleTxns(k.c,{date:k.cs}).length:0}
+function refreshHistory(k,nBefore){
+  if(!k)return;const id=k.c.id+"|"+k.cs,i=(state.history||[]).findIndex(x=>x.id===id);
+  if(i<0||(state.history[i].count||0)>nBefore)return;
+  const l=txCycleTxns(k.c,{date:k.cs});state.history.splice(i,1);if(l.length)archiveCycles(l);
+}
 function deleteTxn(id){
-  const idx=state.transactions.findIndex(t=>t.id===id);if(idx<0)return;
-  _lastDeleted={tx:state.transactions[idx],idx};
-  state.transactions.splice(idx,1);
+  const live=state.transactions.some(t=>t.id===id),key=live?"transactions":"txnArchive";
+  const idx=(state[key]||[]).findIndex(t=>t.id===id);if(idx<0)return;
+  const tx=state[key][idx],k=live?null:cycleKeyOfTxn(tx),n0=cycleTxnCount(k);
+  _lastDeleted={tx,idx,key};
+  state[key].splice(idx,1);refreshHistory(k,n0);
   try{window.ctSync&&ctSync.tombstone("ct7-txns",id)}catch{}
   persist();buzz(12);render();
   showToastUndo("✓ Đã xoá giao dịch",()=>{
     if(!_lastDeleted)return;
-    state.transactions.splice(Math.min(_lastDeleted.idx,state.transactions.length),0,_lastDeleted.tx);
-    try{window.ctSync&&ctSync.untombstone("ct7-txns",_lastDeleted.tx.id)}catch{}
+    const L=_lastDeleted,n1=cycleTxnCount(k);
+    state[L.key].splice(Math.min(L.idx,state[L.key].length),0,L.tx);
+    if(k){if((state.history||[]).some(x=>x.id===k.c.id+"|"+k.cs))refreshHistory(k,n1);else archiveCycles(txCycleTxns(k.c,{date:k.cs}))}
+    try{window.ctSync&&ctSync.untombstone("ct7-txns",L.tx.id)}catch{}
     _lastDeleted=null;persist();buzz(8);render();showToast("↶ Đã hoàn tác");
   });
 }
@@ -2733,10 +2799,10 @@ function deleteEvent(id){
   persist();render();
   showToastUndo("✓ Đã xoá nhắc",()=>{state.events.splice(i,0,ev);persist();render()});
 }
-function editTxn(id){const tx=state.transactions.find(t=>t.id===id);if(!tx)return;buzz(6);
+function editTxn(id){const tx=findTxn(id);if(!tx)return;buzz(6);
   setState({tab:"add",addMode:"txn",detailCardId:null,editTxnId:id,addCardId:tx.cardId,addCategory:tx.category,addShop:tx.shop,addAmount:String(tx.amount),addDate:tx.date,addMcc:tx.mcc||"",addFromCard:null});}
 // Duplicate a transaction with today's date (for recurring spends)
-function dupTxn(id){const tx=state.transactions.find(t=>t.id===id);if(!tx)return;
+function dupTxn(id){const tx=findTxn(id);if(!tx)return;
   state.transactions.unshift({id:newTxnId(),cardId:tx.cardId,shop:tx.shop,amount:tx.amount,category:tx.category,date:toLocalDateStr(new Date()),...(tx.mcc?{mcc:tx.mcc}:{})});
   persist();buzz(12);showToast(`✓ Nhân bản ${fmtK(tx.amount)}₫ (hôm nay)`);render();}
 
@@ -3238,7 +3304,7 @@ function h(tag,attrs,...ch){
     else if(k==="value")dv=v;
     // Thuộc tính boolean: setAttribute("checked",false) vẫn là ĐANG tick → gán qua property
     else if(k==="checked"||k==="disabled"||k==="selected"||k==="readOnly"||k==="readonly")el[k==="readonly"?"readOnly":k]=!!v&&v!=="false";
-    else el.setAttribute(k,v);
+    else if(v!=null)el.setAttribute(k,v);   // undefined/null → không gắn thuộc tính
   }
   for(const c of ch.flat()){if(c==null||c===false)continue;el.appendChild(typeof c==="string"||typeof c==="number"?document.createTextNode(String(c)):c)}
   if(dv!==undefined)el.value=dv;return el;
@@ -3457,6 +3523,8 @@ function renderCardDetail(){
     h("div",{className:"stat-box"},h("div",{className:"stat-label"},"CB ước tính"),h("div",{className:"stat-val",style:{color:"var(--green)"}},money(tc))),
     h("div",{className:"stat-box"},h("div",{className:"stat-label"},"Hạn TT"),h("div",{className:"stat-val",style:{color:(dl!=null&&dl<=3)?"var(--warn)":"var(--text)"}},dl!=null?dl+"d":"—"))));
 
+  if(card.minPayout>0&&tc>0&&Math.round(tc)<card.minPayout)w.appendChild(h("div",{className:"hint",style:{color:"var(--warn)",margin:"4px 0"}},
+    `⚠ CB kỳ này ${fmtTight(Math.round(tc))}₫, dưới mức hoàn tối thiểu ${fmtK(card.minPayout)}₫ — ngân hàng có thể không trả`));
   w.appendChild(cardCycleLine(card));
 
   {const mRow=renderMemberTierRow(card);if(mRow)w.appendChild(mRow);}
@@ -3560,7 +3628,7 @@ function shopRemCb(cid,category){
   let rem=Math.max(effMaxCb(card,ct,cb)-calcCatCbRaw(card,ct,category),0);
   const shared=calcSharedCb(card,ct,true);
   if(shared&&shared.cats&&shared.cats.includes(category))rem=Math.min(rem,Math.max(shared.max-shared.total,0));
-  const minMet=!(card.minSpend>0&&ct.reduce((s,t)=>s+t.amount,0)<card.minSpend);
+  const minMet=!(card.minSpend>0&&minSpendTotal(card,ct)<card.minSpend);
   return minMet?rem:rem*0.001;
 }
 // Is this card worth using right now for the category? active + min met + CB remaining.
@@ -3569,7 +3637,7 @@ function shopUsable(cid,category){
   const cb=card.cashbackCategories.find(c=>c.category===category);if(!cb)return false;
   const ct=getCycleTxns(card),active=isCatActive(card,ct,category);
   if(!active)return false;
-  const minMet=!(card.minSpend>0&&ct.reduce((a,t)=>a+t.amount,0)<card.minSpend);
+  const minMet=!(card.minSpend>0&&minSpendTotal(card,ct)<card.minSpend);
   let rem=Math.max(effMaxCb(card,ct,cb)-calcCatCbRaw(card,ct,category),0);
   const sh=calcSharedCb(card,ct,true);
   if(sh&&sh.cats&&sh.cats.includes(category))rem=Math.min(rem,Math.max(sh.max-sh.total,0));
@@ -3588,7 +3656,7 @@ function renderShopRec(cid,category,isSel,isBest,shopName){
   const shared=calcSharedCb(card,ct,true);
   if(active&&shared&&shared.cats&&shared.cats.includes(category)){remCb=Math.min(remCb,Math.max(shared.max-shared.total,0));if(shared.isFull)isFull=true}
   const inNote=(!active&&card.firstCatOnly)?getActiveCat(card,ct):null;
-  const minNotMet=card.minSpend>0&&ct.reduce((a,t)=>a+t.amount,0)<card.minSpend;
+  const minNotMet=card.minSpend>0&&minSpendTotal(card,ct)<card.minSpend;
   const sty=isSel
     ?{borderColor:isBest?"var(--accent)":(isFull?"var(--border)":`${card.color}40`),background:isFull?"var(--bg2)":`color-mix(in srgb,${card.color} 4%,var(--bg3))`,boxShadow:isBest?`inset 3px 0 0 0 ${card.color},0 0 0 1.5px var(--accentBorder)`:`inset 3px 0 0 0 ${isFull?"var(--border2)":card.color}`,opacity:isFull?.5:((active&&!minNotMet)?1:.72),filter:isFull?"grayscale(.6)":"none",cursor:"pointer"}
     :{borderColor:`${card.color}33`};
@@ -4430,7 +4498,7 @@ function shortCardName(card){
 function hmRowBadge(card,ct,ts){
   const u=utilOf(card);
   if(u&&u.hot)return h("span",{className:"badge badge-warn hm-badge"},u.over?"⚠ Vượt HM":"🔥 "+Math.round(u.pct)+"%");
-  if(card.minSpend>0&&ts<card.minSpend)return h("span",{className:"badge badge-muted hm-badge",title:"Chưa đạt chi tiêu tối thiểu"},"≤ min");
+  if(card.minSpend>0&&minSpendTotal(card,ct)<card.minSpend)return h("span",{className:"badge badge-muted hm-badge",title:"Chưa đạt chi tiêu tối thiểu"},"≤ min");
   if(card.tierThreshold&&!tierHi(card,ct))return h("span",{className:"badge badge-muted hm-badge",title:"Chưa lên bậc cao"},"≤ bậc");
   return null;
 }
@@ -4616,13 +4684,13 @@ function tx2CurrentBranch(w,cards){
   }
 
   // 4) Summary bar — CB tính đúng theo kỳ của CHÍNH giao dịch (sửa lỗi CB=0 cho tháng cũ)
-  let tSp=0,tCb=0;
-  filtered.forEach(tx=>{tSp+=tx.amount;const c=ALL_CARDS.find(x=>x.id===tx.cardId);if(c)tCb+=calcTxnCb(tx,c,txCycleTxns(c,tx))});
+  let tSp=0,tCb=0;const look=txnCbLookup();
+  filtered.forEach(tx=>{tSp+=tx.amount;tCb+=look(tx).cb});
   w.appendChild(h("div",{className:"summary-bar"},h("span",null,`Chi ${money(tSp)}`),h("span",{style:{color:"var(--green)",fontWeight:"800"}},`CB +${money(tCb)}`)));
   {const sf=renderShopfixBtn();if(sf)w.appendChild(sf);}   // 🏷 N shop chưa rõ (tên shop từ email chưa có trong kho)
 
   // 5) Danh sách nhóm theo ngày
-  w.appendChild(txnListNode(filtered,{showCard:true,groupByDate:true,emptyText:"// chưa có giao dịch"}));
+  w.appendChild(txnListNode(filtered,{lookup:look,showCard:true,groupByDate:true,emptyText:"// chưa có giao dịch"}));
 }
 function txnListNode(txns,opts){
   const o=Object.assign({showCard:true,groupByDate:true,emptyText:"// chưa có giao dịch"},opts||{});
@@ -4630,10 +4698,10 @@ function txnListNode(txns,opts){
   if(!txns||!txns.length){w.appendChild(h("p",{className:"empty"},o.emptyText));return w}
   const liveIds=new Set(state.transactions.map(t=>t.id));
   const sorted=[...txns].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
-  let lastDate="";
+  let lastDate="";const look=o.lookup||txnCbLookup();
   sorted.forEach(tx=>{
     if(o.groupByDate&&tx.date!==lastDate){lastDate=tx.date;w.appendChild(h("div",{className:"tx-date-head"},fmtDateVi(tx.date)))}
-    w.appendChild(tx2Row(tx,o.showCard,liveIds.has(tx.id),!o.groupByDate));
+    w.appendChild(tx2Row(tx,o.showCard,liveIds.has(tx.id),!o.groupByDate,look));
   });
   return w;
 }
@@ -4903,12 +4971,12 @@ function splitSolve(cards,total,cat,N,mcc,usePtn,date){
   const blocked=[];
   if(!_spl._inBackup)cards.forEach((c,i)=>{
     if(!c.cashbackCategories.some(x=>x.category===cat))return;
-    if(splitVal(c,cts[i],cat,Math.min(total,5000000),opt).cb>0)return;
-    const why=splitWhyZero(c,cts[i],cat,date,total);if(why)blocked.push({card:c,why});
+    if([Math.min(total,5000000),total].some(a=>splitVal(c,cts[i],cat,a,opt).cb>0))return;
+    const why=splitWhyZero(c,cts[i],cat,date,total,mcc);if(why)blocked.push({card:c,why});
   });
   return {opts,step,total,date,blocked};
 }
-function splitWhyZero(card,ct0,cat,date,total){
+function splitWhyZero(card,ct0,cat,date,total,mcc){
   const ref=parseLocalDate(date),cs=cycleStart(card,ref),ce=cycleEndOf(card,cs);
   const ky=`kỳ ${fmtDateVi(toLocalDateStr(cs))}→${fmtDateVi(toLocalDateStr(ce))}`;
   if(card.cbUntil&&date>card.cbUntil)return `ưu đãi hoàn tiền đã hết hạn (${fmtDateVi(card.cbUntil)})`;
@@ -4917,8 +4985,10 @@ function splitWhyZero(card,ct0,cat,date,total){
   if(card.minOtherSpend>0){const o=otherSpendTotal(card,ct0);if(o<card.minOtherSpend)return `cần chi ≥${fmtK(card.minOtherSpend)} lĩnh vực KHÁC trong ${ky} (đang có ${fmtK(o)})`}
   const d=card.cashbackCategories.find(x=>x.category===cat);
   if(card.minTxnAmount&&total<card.minTxnAmount)return `mỗi GD phải ≥${fmtK(card.minTxnAmount)}`;
-  if(_spl.mcc&&Array.isArray(card.excludeMcc)&&card.excludeMcc.map(String).includes(_spl.mcc))return `MCC ${_spl.mcc} bị loại trừ`;
-  if(d&&Array.isArray(d.onlyMcc))return `${cat} chỉ nhận MCC ${d.onlyMcc.join("/")}`;
+  if(mcc&&(card.excludeMcc||[]).map(String).includes(String(mcc)))return `MCC ${mcc} bị loại trừ`;
+  {const l=ownMccList(card,cat);if(mcc&&l&&!l.includes(String(mcc)))return `${cat} chỉ nhận MCC ${l.join("/")}`}
+  if(card.minSpend>0){const sp=minSpendTotal(card,ct0);if(sp+total<card.minSpend)return `cần tổng chi ≥${fmtK(card.minSpend)} trong ${ky} (đang có ${fmtK(sp)})`}
+  if(d){const need=effCatMin(card,ct0,d),sp=calcCatSpend(card,ct0,cat);if(sp+total<need)return `cần chi ≥${fmtK(need)} ở ${cat} trong ${ky} (đang có ${fmtK(sp)})`}
   return `${ky} đã hết trần hoàn`;
 }
 // Lĩnh vực của 1 MCC: theo lĩnh vực các shop cùng MCC trong kho + bảng MCC chuẩn (mccCatCandidates); không có → "Khác" (giống Tra MCC)
@@ -5793,17 +5863,23 @@ function txnFeedbackNode(){
   if(_txaRefund)return txaRefundFeedback(fb,selCard,pAmt);
   // Dùng CHUNG estTxnCb với tab Tư vấn — trước đây form Thêm có bộ estimate riêng
   // (không cap luỹ kế, không cảnh báo min-spend) nên hai chỗ báo hai số khác nhau.
-  const e=estTxnCb(selCard,state.addCategory,pAmt,state.editTxnId);
+  const info={mcc:/^\d{4}$/.test(state.addMcc||"")?state.addMcc:"",shop:state.addShop||""};
+  const cat=catByMcc(selCard,{category:state.addCategory,...info})||state.addCategory;   // lưu GD sẽ tự chuyển về lĩnh vực ngân hàng hoàn
+  const e=estTxnCb(selCard,cat,pAmt,state.editTxnId,info);
   const warn=t=>fb.appendChild(h("div",{className:"no-cb",style:{marginBottom:"12px"}},t));
   if(!e.has){
     fb.appendChild(h("div",{className:"cb-preview",style:{background:"var(--bg3)",borderColor:"var(--border)"}},
       `CB: `,h("strong",{style:{color:"var(--text3)"}},"0"+NBSP+"₫"),
-      h("span",{style:{marginLeft:"8px",fontSize:"12px",color:"var(--text3)"}},`thẻ này không hoàn "${state.addCategory}"`)));
+      h("span",{style:{marginLeft:"8px",fontSize:"12px",color:"var(--text3)"}},`thẻ này không hoàn "${cat}"`)));
     return fb;
   }
-  if(!e.active&&e.lockCat)return warn(`⚠ Kỳ này thẻ đang khoá lĩnh vực "${e.lockCat}" → "${state.addCategory}" không được hoàn`),fb;
+  if(!e.active&&e.lockCat)return warn(`⚠ Kỳ này thẻ đang khoá lĩnh vực "${e.lockCat}" → "${cat}" không được hoàn`),fb;
+  if(!e.active&&cardCbExpired(selCard,getCycleTxns(selCard)))return warn("⚠ Chương trình hoàn tiền của thẻ này đã hết hạn"),fb;
+  if(!e.active&&selCard.pickOptions)return warn(`⚠ "${cat}" chưa nằm trong nhóm đã chọn kỳ này (đang chọn: ${getPickedCats(selCard,new Date()).join(", ")}) → không được hoàn`),fb;
+  if(e.mccBad){const m=txMcc(info),l=ownMccList(selCard,cat);
+    return warn(`⛔ MCC ${m} không được hoàn`+(e.exBad?" (thuộc MCC loại trừ của thẻ)":`: ${cat} của thẻ này chỉ nhận MCC ${(l||[]).join(", ")}`)),fb}
   if(e.belowMinTxn)return warn(`⚠ Giao dịch dưới ${fmtK(selCard.minTxnAmount)} không được hoàn (thẻ này yêu cầu ≥ ${fmtK(selCard.minTxnAmount)})`),fb;
-  if(e.remCap<=0)return warn(`⚠ "${state.addCategory}" đã kín hạn mức cashback kỳ này — chi thêm không được hoàn`),fb;
+  if(e.remCap<=0)return warn(`⚠ "${cat}" đã kín hạn mức cashback kỳ này — chi thêm không được hoàn`),fb;
   const box=h("div",{className:"cb-preview"},`CB ước tính: `,
     h("strong",{style:{color:"var(--green)"}},money(e.cb)),
     h("span",{style:{marginLeft:"8px",fontSize:"12px",color:"var(--text3)"}},`còn ${fmtTight(e.remCap)} hạn mức`));
@@ -5949,6 +6025,8 @@ function _txaSubmit(amt,mccOk){
     // Ngày mới có còn nằm trong kỳ hiện tại của thẻ không? Nếu không, GD sẽ bị chuyển vào
     // kho lưu trữ ở lần render kế tiếp — phải nói trước, trước đây nó âm thầm biến mất.
     const tCard=ALL_CARDS.find(c=>c.id===state.addCardId);
+    {const d=new Date();d.setMonth(d.getMonth()-ARCHIVE_MONTHS);
+     if(String(state.addDate).slice(0,7)<toLocalDateStr(d).slice(0,7)){showToast(`Chỉ lưu giao dịch trong ${ARCHIVE_MONTHS} tháng gần nhất`);return}}
     if(tCard){
       const cs=cycleStart(tCard),ce=cycleEndOf(tCard,cs),dd=parseLocalDate(state.addDate);
       if(dd<cs||dd>ce){
@@ -5969,11 +6047,17 @@ function _saveTxn(amt,outOfCycle){
   const wasRefund=_txaRefund;
   if(state.editTxnId){
     const tx=state.transactions.find(t=>t.id===state.editTxnId)||(state.txnArchive||[]).find(t=>t.id===state.editTxnId);
+    const arch=!!tx&&!state.transactions.includes(tx),k0=arch?cycleKeyOfTxn(tx):null,n0=cycleTxnCount(k0);
     if(tx){
       tx.cardId=state.addCardId;tx.shop=state.addShop.trim();tx.amount=signedAmt;tx.category=state.addCategory;tx.date=state.addDate;
       if(fx)tx.fx=fx;else delete tx.fx;
       if(/^\d{4}$/.test(state.addMcc||""))tx.mcc=state.addMcc;else delete tx.mcc;
       {const c0=ALL_CARDS.find(c=>c.id===tx.cardId),to=catByMcc(c0,tx);if(to)tx.category=to}
+      if(arch){   // GD trong kho: chuyển về danh sách chính, lần render kế tiếp tự xếp lại đúng kỳ / đúng kho
+        const k1=cycleKeyOfTxn(tx),same=k0&&k1&&k0.c.id===k1.c.id&&k0.cs===k1.cs,n1=same?n0:cycleTxnCount(k1)-1;
+        state.txnArchive=state.txnArchive.filter(t=>t.id!==tx.id);state.transactions.unshift(tx);
+        refreshHistory(k0,n0);if(!same)refreshHistory(k1,n1);
+      }
     }
     state.editTxnId=null;state.addShop="";state.addAmount="";state.addMcc="";state.addDate=toLocalDateStr(new Date());
     txaResetForm();
@@ -5996,11 +6080,29 @@ function _saveTxn(amt,outOfCycle){
   }else render();
 }
 
-function tx2Row(tx,showCard,isLive,showDateInline){
+// Tra nhanh {ct, cb} của nhiều GD: mỗi kỳ của mỗi thẻ chỉ gom GD và phân bổ CB 1 lần (kết quả = calcTxnCb từng GD)
+function txnCbLookup(){
+  const by=new Map(),cyc=new Map();
+  allTxns().forEach(t=>{let l=by.get(t.cardId);if(!l)by.set(t.cardId,l=[]);l.push(t)});
+  return tx=>{
+    const card=ALL_CARDS.find(c=>c.id===tx.cardId);if(!card)return {ct:[],cb:0};
+    const d0=cycleStart(card,parseLocalDate(tx.date)),cs=toLocalDateStr(d0),key=card.id+"|"+cs;
+    let e=cyc.get(key);
+    if(!e){
+      const ce=toLocalDateStr(cycleEndOf(card,d0)),ct=(by.get(card.id)||[]).filter(t=>t.date>=cs&&t.date<=ce),map=new Map();
+      if(card.cashbackCategories.length&&minSpendMet(card,ct)){
+        const seq=[];let prev=0;
+        [...ct].sort(txOrder).forEach(t=>{seq.push(t);const cur=calcTotalCbSeq(card,seq,ct);map.set(t.id,cur-prev);prev=cur});
+      }
+      cyc.set(key,e={ct,map});
+    }
+    return {ct:e.ct,cb:e.map.get(tx.id)||0};
+  };
+}
+function tx2Row(tx,showCard,isLive,showDateInline,lookup){
   const card=ALL_CARDS.find(c=>c.id===tx.cardId);
-  const ct=card?txCycleTxns(card,tx):[];
-  const cb=card?calcTxnCb(tx,card,ct):0;
-  const open=isLive&&tx2OpenId===tx.id;
+  const {ct,cb}=(lookup||txnCbLookup())(tx);
+  const open=tx2OpenId===tx.id;
   const refund=isRefund(tx);
   const derived=isDerived(tx);
   const wrap=h("div",{className:"tx2-hrow"});
@@ -6013,7 +6115,7 @@ function tx2Row(tx,showCard,isLive,showDateInline){
       refund?h("span",{className:"badge badge-warn"},"↩ Hoàn tiền"):null,
       derived?h("span",{className:"badge badge-muted"},"🔁 Tự động"):null,
       (card&&isCardExcluded(card,tx))?h("span",{className:"badge badge-warn",title:"MCC loại trừ — không tính CB"},"⛔ MCC "+txMcc(tx)):null,
-      (card&&!isCardExcluded(card,tx)&&catMccBlocked(card,tx))?h("span",{className:"badge badge-warn",title:tx.category+" của thẻ này chỉ nhận MCC "+(card.cashbackCategories.find(c=>c.category===tx.category).onlyMcc||[]).join("/")+" — không tính CB"},"⛔ MCC "+txMcc(tx)):null,
+      (card&&!isCardExcluded(card,tx)&&catMccBlocked(card,tx))?h("span",{className:"badge badge-warn",title:tx.category+" của thẻ này chỉ nhận MCC "+(ownMccList(card,tx.category)||[]).join("/")+" — không tính CB"},"⛔ MCC "+txMcc(tx)):null,
       !isLive?h("span",{className:"badge badge-muted"},"📦 Lưu trữ"):null));
   if(tx.fx&&tx.fx.cur&&card){
     const fee=txnFxFee(tx,card);
@@ -6030,7 +6132,7 @@ function tx2Row(tx,showCard,isLive,showDateInline){
     h("div",{className:"tx-right"},
       h("div",{className:"tx-amount",style:{color:refund?"var(--warn)":""}},(refund?"− ":"")+fmt(Math.abs(tx.amount))+NBSP+"₫"),
       cbText?h("div",{className:"tx-cb",style:{color:cb<0?"var(--warn)":"var(--green)"}},cbText):null),
-    isLive?h("button",{className:"tx2-more","aria-label":"Thao tác với giao dịch "+(tx.shop||""),onClick:()=>{tx2OpenId=open?null:tx.id;render()}},"⋯"):null));
+    h("button",{className:"tx2-more","aria-label":"Thao tác với giao dịch "+(tx.shop||""),onClick:()=>{tx2OpenId=open?null:tx.id;render()}},"⋯")));
   if(open)wrap.appendChild(tx2ActionRow(tx));
   return wrap;
 }
@@ -6659,6 +6761,24 @@ function stLimitsBody() {
   return w;
 }
 
+// ── Phí giao dịch ngoại tệ theo thẻ (mặc định 3%) ──
+function stFxBody() {
+  const w = h("div", { style: { marginTop: "var(--s2)" } });
+  w.appendChild(h("p", { className: "hint" }, "Phí ngân hàng thu khi quẹt ngoại tệ, tính theo % số tiền. Bỏ trống = 3%."));
+  selectedCards().filter(c => c.network !== "Napas").forEach(c => w.appendChild(h("div", { className: "st-lim" },
+    h("span", { className: "stripe", style: { background: c.color, minHeight: "30px" } }),
+    h("div", { className: "st-lim-l" }, h("div", { className: "st-card-n" }, c.name)),
+    h("input", { className: "st-lim-in", inputmode: "decimal", placeholder: "3%", "aria-label": "Phí ngoại tệ thẻ " + c.name,
+      value: (state.fxFees || {})[c.id] == null ? "" : String(+((state.fxFees[c.id]) * 100).toFixed(3)).replace(".", ","),
+      onChange: e => {
+        const t = e.target.value.trim().replace("%", "").replace(",", "."), m = { ...(state.fxFees || {}) };
+        if (t === "") delete m[c.id];
+        else { const v = Number(t); if (!isFinite(v) || v < 0 || v > 20) { showToast("Nhập phí từ 0 đến 20%"); render(); return; } m[c.id] = v / 100; }
+        state.fxFees = m; persist(); render();
+      } }))));
+  return w;
+}
+
 // ── 4.11 · Ngân sách theo lĩnh vực ──
 function st2PrevMonthKey(mk) {
   const [y, m] = mk.split("-").map(Number);
@@ -7134,7 +7254,9 @@ function pfUnsave(p,quiet){
   const old=pfSaved(p);if(!old.length)return;
   state.promos=state.promos.filter(x=>x.feedId!==p.id);
   old.forEach(x=>{try{window.ctSync&&ctSync.tombstone("ct7-promos",x.id)}catch{}});
-  if(!quiet){persist();buzz(10);render();showToast("Đã gỡ khỏi thẻ")}
+  if(!quiet){persist();buzz(10);render();
+    showToastUndo("Đã gỡ khỏi thẻ",()=>{const ids=new Set(old.map(x=>x.id));state.promos=[...(state.promos||[]).filter(x=>!ids.has(x.id)),...old];
+      old.forEach(x=>{try{window.ctSync&&ctSync.untombstone("ct7-promos",x.id)}catch{}});persist();render()})}
 }
 function pfSave(p,ids){
   if(!ids.length){showToast("Chọn ít nhất 1 thẻ");return}
@@ -7229,6 +7351,9 @@ function renderSheet(app) {
   const nHot = utilHotCards().length;
   sh.appendChild(stSection("limits", "Hạn mức tín dụng",
     nLim ? `${nLim} thẻ đã nhập${nHot ? ` · ${nHot} thẻ ≥80%` : ""}` : "chưa nhập thẻ nào", stLimitsBody));
+
+  const nFx = selectedCards().filter(c => (state.fxFees || {})[c.id] != null).length;
+  sh.appendChild(stSection("fxfee", "Phí ngoại tệ", nFx ? `${nFx} thẻ đã nhập · còn lại 3%` : "mặc định 3%", stFxBody));
 
   const budMk = monthKey();
   const budRows = budgetRows(budMk).filter(r => r.limit != null);
@@ -7447,7 +7572,11 @@ function inboxDupOf(it,e){
   if(!e.cardId)return null;
   const amt=Math.abs(+it.amount),d0=parseLocalDate(it.txn_date);
   return [...(state.transactions||[]),...(state.txnArchive||[])].find(t=>t.cardId===e.cardId&&Math.abs(Math.abs(+t.amount)-amt)<1
-    &&Math.abs((parseLocalDate(t.date)-d0)/864e5)<=2)||null;
+    &&Math.abs((parseLocalDate(t.date)-d0)/864e5)<=2)
+    ||(()=>{   // hoặc trùng với dòng đứng trước trong hộp chờ
+      const L=_inbox.items||[],i=L.findIndex(x=>x.id===it.id);
+      const p=L.slice(0,Math.max(i,0)).find(x=>Math.abs(Math.abs(+x.amount)-amt)<1&&(+x.amount<0)===(+it.amount<0)&&Math.abs((parseLocalDate(x.txn_date)-d0)/864e5)<=2&&inboxSuggest(x).cardId===e.cardId);
+      return p?{shop:(p.merchant||"")+" (đang chờ duyệt)",amount:+p.amount,date:p.txn_date}:null})();
 }
 async function inboxDecide(it,accept){
   const c=inboxClient();if(!c){showToast("Cần đăng nhập ☁️ để duyệt");return}
@@ -7585,10 +7714,10 @@ function renderInboxSheet(app){
     const info=(e.matchedShop?`✓ shop có trong kho${e.mcc?" · MCC "+e.mcc:""}`:(e.emailMcc?`• shop mới · MCC ${e.mcc} (theo email) — sẽ lưu vào kho`:"• shop mới — kiểm tra lĩnh vực"));
     box.appendChild(h("div",{style:{fontSize:"12px",color:e.noShop&&!e.shop?"var(--warn)":"var(--text3)",marginBottom:"4px"}},(e.noShop&&!e.shop?"✍️ Email không ghi tên shop — gõ tên shop & chọn lĩnh vực (xem app ngân hàng)":info)+(!e.nCards?" · ⚠ thẻ không có trong app":"")));
     // Lĩnh vực của thẻ chỉ hoàn cho một số MCC (onlyMcc) mà MCC này không nằm trong đó → báo trước, tránh tưởng được hoàn
-    {const cd=card&&card.cashbackCategories.find(x=>x.category===e.category);
-     if(cd&&Array.isArray(cd.onlyMcc)&&cd.onlyMcc.length&&/^\d{4}$/.test(e.mcc||"")&&!cd.onlyMcc.map(String).includes(e.mcc))
+    {const cd=ownMccList(card,e.category);
+     if(cd&&/^\d{4}$/.test(e.mcc||"")&&!cd.includes(e.mcc))
        box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--red)",fontWeight:700,marginBottom:"6px"}},
-         `⛔ MCC ${e.mcc} không được hoàn: ${e.category} của thẻ này chỉ nhận MCC ${cd.onlyMcc.join(", ")}`));}
+         `⛔ MCC ${e.mcc} không được hoàn: ${e.category} của thẻ này chỉ nhận MCC ${cd.join(", ")}`));}
     if(dup)box.appendChild(h("div",{style:{fontSize:"12px",color:"var(--warn)",fontWeight:700,marginBottom:"6px"}},
       `⚠ Có thể đã nhập: ${dup.shop} ${money(Math.abs(dup.amount))} · ${fmtDateVi(dup.date)}`));
     // Dòng 6: nút
@@ -7881,7 +8010,7 @@ function showOtherSpendSheet(card,ct){
   const list=(ct||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   if(list.length){
     sh.appendChild(sec("🧾 GD kỳ này"));
-    list.forEach(t=>{const m=txMcc(t),why=cats.has(t.category)?"✗ "+t.category:isRiskMb(t)?"✗ rủi ro"+(m?" "+m:""):"✓ tính";
+    list.forEach(t=>{const m=txMcc(t),why=(cats.has(t.category)&&!catMccBlocked(card,t))?"✗ "+t.category:isRiskMb(t)?"✗ rủi ro"+(m?" "+m:""):"✓ tính";
       sh.appendChild(row(fmtDateVi(t.date).replace(/^T\d,\s*|^CN,\s*/,""),(t.shop||t.note||t.category||"—")+(m?" · "+m:""),
         h("span",{style:{color:why.startsWith("✓")?"var(--green)":"var(--text3)"}},fmtK(t.amount)+" "+why)));});
     sh.appendChild(h("div",{style:{fontSize:"13px",fontWeight:700,marginTop:"6px",textAlign:"right"}},`Tổng chi tiêu khác: ${fmtK(otherSpendTotal(card,ct))} / ${fmtK(card.minOtherSpend)}`));
@@ -7965,12 +8094,12 @@ function rateRowStatus(rt,cats){
   else if(st.exhausted)st.note="đã hết hạn mức kỳ này";
   if(!st.exhausted){
     // Cần chi thêm bao nhiêu ở lĩnh vực này để lấy hết phần CB còn lại (có xét ngưỡng chi riêng của lĩnh vực)
-    const rate=effRate(card,ct,cb),sp=calcCatSpend(card,ct,cat),below=cb.catMin>0&&sp<cb.catMin;
+    const rate=effRate(card,ct,cb),sp=calcCatSpend(card,ct,cat),cMin=effCatMin(card,ct,cb),below=cMin>0&&sp<cMin;
     if(cb.uncapped||!isFinite(rem))st.noCap=true;
-    else if(rate>0)st.need=Math.ceil(Math.max(rem/rate-(below?sp:0),below?cb.catMin-sp:0)/1000-1e-6)*1000;
-    if(below)st.catMinGap=cb.catMin-sp;
+    else if(rate>0)st.need=Math.ceil(Math.max(rem/rate-(below?sp:0),below?cMin-sp:0)/1000-1e-6)*1000;
+    if(below)st.catMinGap=cMin-sp;
     // Còn thiếu bao nhiêu để đạt điều kiện chi tiêu tối thiểu của kỳ (chưa đạt → ngân hàng không hoàn)
-    if(card.minSpend>0)st.minGap=Math.max(card.minSpend-cycleSpendTotal(card,ct),0);
+    if(card.minSpend>0)st.minGap=Math.max(card.minSpend-minSpendTotal(card,ct),0);
     if(card.minOtherSpend>0)st.otherGap=Math.max(card.minOtherSpend-otherSpendTotal(card,ct),0);
   }
   return st;
@@ -7994,7 +8123,7 @@ function renderRateRows(out,rates,cats,pad,limit){
       (st.exhausted?"✗ ":"· ")+nm+l4+" — "+st.rate+"%"+cap+note));
     if(st.rem!=null&&!st.exhausted){
       const sub=(txt,color)=>out.appendChild(h("p",{className:"hint",style:{paddingLeft:"calc("+pad+" + 12px)",margin:"1px 0",fontSize:"12px",color}},txt));
-      sub(st.noCap?"💰 Còn CB: không giới hạn":"💰 Còn CB: ~"+fmtK(st.rem)+(st.need?" · 🛒 Cần chi: ~"+fmtK(st.need)+" để lấy hết":""),"var(--green)");
+      sub(st.noCap?"💰 Còn CB: không giới hạn":"💰 Còn CB: ~"+fmtK(st.rem)+(st.need?" · 🛒 Cần chi: ~"+fmtK(st.need)+" để tối ưu":""),"var(--green)");
       const miss=[];
       if(st.minGap>0)miss.push(fmtK(st.minGap)+" tổng chi tiêu kỳ này");
       if(st.otherGap>0)miss.push(fmtK(st.otherGap)+" chi tiêu lĩnh vực khác");
@@ -8274,7 +8403,7 @@ async function selectAllRows(client,table,cols,order){
     // they'll be empty. This closes the "map-type resurrect on delete" gap from Phase 6.
   };
   // Ephemeral/UI keys never synced
-  const SKIP_KEYS=new Set(["ct7-sync-last","ct7-sync-status","ct7-sync-dirty","ct7-sync-migrated","ct7-cloud-skip","ct7-lasttab","ct7-tombstones","ct7-assetdraft","ct7-rowhash","ct7-kvhash"]);
+  const SKIP_KEYS=new Set(["ct7-sync-last","ct7-sync-status","ct7-sync-dirty","ct7-sync-migrated","ct7-cloud-skip","ct7-lasttab","ct7-tombstones","ct7-revive","ct7-assetdraft","ct7-rowhash","ct7-kvhash"]);
   const isEphemeral=k=>SKIP_KEYS.has(k)||k.startsWith("ct7-cache-")||k.startsWith("ct7-pwa-")||k.startsWith("ct7-mig-")||k.startsWith("ct7-ref-")||k.startsWith("ct7-calbanner-");
 
   let client=null,session=null,inflight=false;
@@ -8404,7 +8533,24 @@ async function selectAllRows(client,table,cols,order){
   function readTombs(){try{return JSON.parse(localStorage.getItem("ct7-tombstones")||"{}")}catch{return{}}}
   function writeTombs(t){localStorage.setItem("ct7-tombstones",JSON.stringify(t||{}))}
   function addTomb(key,id){if(!key||!id)return;const t=readTombs();t[key]=t[key]||[];if(!t[key].some(x=>x.id===id))t[key].push({id,deleted_at:new Date().toISOString()});writeTombs(t)}
-  function delTomb(key,id){const t=readTombs();if(!t[key])return;t[key]=t[key].filter(x=>x.id!==id);if(!t[key].length)delete t[key];writeTombs(t)}
+  // Id được khôi phục CÓ CHỦ Ý (Hoàn tác, lưu lại ưu đãi, import backup) → được phép ghi đè dòng đã xoá trên cloud
+  function readRevive(){try{return JSON.parse(localStorage.getItem("ct7-revive")||"{}")||{}}catch{return {}}}
+  function writeRevive(o){try{localStorage.setItem("ct7-revive",JSON.stringify(o))}catch{}}
+  function markRevive(key,ids){
+    const S=new Set(ids),t=readTombs();if(t[key]){t[key]=t[key].filter(x=>!S.has(x.id));if(!t[key].length)delete t[key];writeTombs(t)}   // lệnh xoá chưa đồng bộ → huỷ
+    const o=readRevive();o[key]=[...new Set([...(o[key]||[]),...ids])];writeRevive(o)}
+  // Dòng đã bị xoá trên cloud (từ máy kia) → không đẩy bản sửa ở máy này lên làm sống lại; lần kéo về sẽ xoá ở đây
+  async function deletedOnCloud(table,ids,isNew){
+    const out=new Set();
+    for(let i=0;i<ids.length;i+=150){
+      const {data,error}=await client.from(table).select("id,deleted_at").in("id",ids.slice(i,i+150));
+      if(error)throw error;
+      // GD tự sinh (id cố định) lần đầu đẩy từ máy này mà cloud đã có → giữ bản trên cloud (có thể đã sửa tay ở máy kia)
+      (data||[]).forEach(r=>{if(r&&(r.deleted_at||(isNew&&/^tx-(ins|rec)-/.test(r.id)&&isNew(r.id))))out.add(r.id)});
+    }
+    return out;
+  }
+  function delTomb(key,id){markRevive(key,[id])}
 
   async function pushLocal(){
     if(!session)return;
@@ -8434,7 +8580,12 @@ async function selectAllRows(client,table,cols,order){
       log("push try",def.table,"local rows:",rows.length,rows[0]?("sample "+JSON.stringify(rows[0]).slice(0,200)):"(empty)");
       // Chỉ đẩy dòng đã thay đổi từ lần sync trước (tránh ghi đè bản mới của account kia khi bảng chia sẻ)
       const RH=readJSONLS("ct7-rowhash",{});RH[key]=RH[key]||{};
-      const changedRows=rows.filter(r=>RH[key][r.id]!==h32(JSON.stringify(r)));
+      let changedRows=rows.filter(r=>RH[key][r.id]!==h32(JSON.stringify(r)));
+      const revived=new Set(readRevive()[key]||[]);
+      if(def.kind==="array"&&changedRows.length){
+        const gone=await deletedOnCloud(def.table,changedRows.map(r=>r.id).filter(id=>!revived.has(id)),id=>!RH[key][id]);
+        if(gone.size){log("skip (đã xoá ở máy khác)",def.table,[...gone].join(","));changedRows=changedRows.filter(r=>!gone.has(r.id))}
+      }
       if(changedRows.length){
         const {data:back,error}=await client.from(def.table).upsert(changedRows,{onConflict:"id"}).select("id");
         if(error){log("push err",def.table,error);setStatus("error:"+def.table+": "+(error.message||error));throw error}
@@ -8449,6 +8600,8 @@ async function selectAllRows(client,table,cols,order){
         changedRows.forEach(r=>{RH[key][r.id]=h32(JSON.stringify(r))});
         try{localStorage.setItem("ct7-rowhash",JSON.stringify(RH))}catch{}
       }
+      // Đẩy xong → hết hiệu lực cờ khôi phục (chỉ những id có từ đầu lượt này)
+      if(revived.size){const o=readRevive();o[key]=(o[key]||[]).filter(id=>!revived.has(id));if(!o[key].length)delete o[key];writeRevive(o)}
       // Apply tombstones for this key (soft-delete rows on cloud)
       const tks=tombs[key];
       if(def.kind==="array"&&tks&&tks.length){
@@ -8554,10 +8707,8 @@ async function selectAllRows(client,table,cols,order){
           });
           localStorage.setItem("ct7-rowhash",JSON.stringify(RH));
         }catch(e){log("rowhash err",e)}
-        // Only overwrite when we actually have data, else leave local intact
-        if(merged.length||local.length===0){
-          localStorage.setItem(key,JSON.stringify(merged));
-        }
+        // merged = bản local ± thay đổi từ cloud; dòng chỉ mất khi có dấu xoá → rỗng cũng phải ghi (xoá mục cuối cùng phải lan sang máy này)
+        localStorage.setItem(key,JSON.stringify(merged));
         if(archChanged){try{localStorage.setItem(ARCH_KEY,JSON.stringify(arch.filter(Boolean)))}catch{}}
       }else if(def.kind==="map"){
         const remoteMap=def.applyRows(remote);
@@ -8583,6 +8734,18 @@ async function selectAllRows(client,table,cols,order){
     }
   }
 
+  // Máy mới đăng nhập vào tài khoản ĐÃ có dữ liệu: nhận cài đặt trên cloud (thẻ theo dõi, lịch sử…) trước khi đẩy.
+  // Trước 25/12/2026 máy mới đẩy cài đặt mặc định lên trước → ghi đè danh sách thẻ theo dõi của tài khoản.
+  async function adoptCloudSettings(){
+    const {data,error}=await client.from("settings").select("data").eq("user_id",session.user.id).maybeSingle();
+    if(error)throw error;
+    const rd=data&&data.data;
+    if(!rd||typeof rd!=="object"||!Array.isArray(rd["ct7-sel"])||!rd["ct7-sel"].length)return;   // tài khoản mới → giữ dữ liệu trên máy
+    Object.entries(rd).forEach(([k,v])=>{if(!k.startsWith("ct7-")||isEphemeral(k)||KEY_MAP[k]||KV_MAP_KEYS.includes(k)||KV_LIST_KEYS.includes(k))return;
+      try{localStorage.setItem(k,JSON.stringify(v))}catch{}});
+    window.__ctInSync=true;try{window.rehydrateState&&rehydrateState();if(rd["ct7-onboarded"]!==false&&window.state)state.onboarded=true}finally{window.__ctInSync=false}
+  }
+
   async function syncOnce(){
     if(inflight)return;if(!session){log("no session");return}
     if(!navigator.onLine){setStatus("error:offline");return}
@@ -8591,7 +8754,10 @@ async function selectAllRows(client,table,cols,order){
       // PUSH FIRST so local data is safe on cloud before we merge remote in.
       // (Old order pull→push wiped local when remote was empty.)
       markAllDirty();
+      const first=!localStorage.getItem("ct7-sync-migrated");
+      if(first)await adoptCloudSettings();
       await pushLocal();
+      if(first)localStorage.setItem("ct7-sync-migrated","yes");
       try{await syncSharedKV()}catch(e){log("shared kv err",e)}
       await pullRemote();
       clearDirty();
@@ -8619,10 +8785,8 @@ async function selectAllRows(client,table,cols,order){
     if(!localStorage.getItem("ct7-sync-migrated")){
       setStatus("syncing");
       try{
-        await pushLocal();
-        localStorage.setItem("ct7-sync-migrated","yes");
-        localStorage.setItem("ct7-sync-last",new Date().toISOString());
-        setStatus("ok");
+        await syncOnce();   // đủ cả: nhận cài đặt từ cloud → đẩy → kéo
+        if(localStorage.getItem("ct7-sync-status")!=="ok")return;
         toast("☁️ Đã đồng bộ lần đầu");
       }catch(e){setStatus("error:"+((e&&e.message)||e));log("mig err",e);return}
     }
@@ -8739,7 +8903,7 @@ async function selectAllRows(client,table,cols,order){
 
   window.ctSync={
     init,syncOnce,markAllDirty,
-    tombstone:addTomb,untombstone:delTomb,
+    tombstone:addTomb,untombstone:delTomb,revive:markRevive,
     userEmail:()=>session&&session.user&&session.user.email||null,
     client:()=>{const c=ensureClient();return (c&&session)?c:null},   // dùng cho tab BH (private_docs)
     openAuth:()=>{localStorage.removeItem("ct7-cloud-skip");renderOverlay()},
