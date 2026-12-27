@@ -7595,14 +7595,32 @@ function inboxSuggest(it){
     mcc:/^\d{4}$/.test(it.mcc||"")?it.mcc:(shop&&/^\d{4}$/.test(shop.mcc||"")?shop.mcc:""),category:inboxPickCat(card,shop,it.mcc),emailMcc:/^\d{4}$/.test(it.mcc||""),matchedShop:!!(shop&&shop.category),nCards:cards.length};
   _inbox.edit[it.id]=e;return e;
 }
+// ── GD ngoại tệ trong hộp chờ: email chỉ ghi số USD… → cần tỷ giá để ra số VND ──
+function inboxCur(it){const c=String(it.currency||"VND").toUpperCase();return c==="VND"?"":c}
+// Tỷ giá gợi ý: lần gần nhất đã nhập cho đồng tiền này (ưu tiên cùng thẻ)
+function inboxLastRate(cur,cardId){
+  const L=allTxns().filter(t=>t.fx&&t.fx.cur===cur&&+t.fx.rate>0).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const x=L.find(t=>t.cardId===cardId)||L[0];return x?{rate:+x.fx.rate,date:x.date}:null}
+function inboxRate(it,e){
+  if(e.fxRate===undefined){const r=inboxLastRate(inboxCur(it),e.cardId);e.fxRate=r?String(r.rate):"";e.fxFrom=r?r.date:null}
+  const v=parseAmount(e.fxRate);return v>0?v:0}
+// Số VND của dòng; 0 = ngoại tệ chưa có tỷ giá
+function inboxVnd(it,e){return inboxCur(it)?Math.round(+it.amount*inboxRate(it,e)):+it.amount}
 function inboxDupOf(it,e){
   if(!e.cardId)return null;
+  if(inboxCur(it)){   // ngoại tệ: trùng khi cùng đồng tiền + cùng số gốc, hoặc GD nhập tay bằng VND lệch ≤4%
+    const cur=inboxCur(it),o=Math.abs(+it.amount),v=Math.abs(inboxVnd(it,e)),near=x=>Math.abs((parseLocalDate(x)-parseLocalDate(it.txn_date))/864e5)<=2;
+    const t=[...(state.transactions||[]),...(state.txnArchive||[])].find(t=>t.cardId===e.cardId&&near(t.date)&&(+t.amount<0)===(+it.amount<0)
+      &&(t.fx&&t.fx.cur?t.fx.cur===cur&&Math.abs(Math.abs(+t.fx.orig)-o)<.005:v>0&&Math.abs(Math.abs(+t.amount)-v)<=v*.04));
+    if(t)return t;
+    const L=_inbox.items||[],p=L.slice(0,Math.max(L.findIndex(x=>x.id===it.id),0)).find(x=>inboxCur(x)===cur&&Math.abs(+x.amount-+it.amount)<.005&&near(x.txn_date)&&inboxSuggest(x).cardId===e.cardId);
+    return p?{shop:(p.merchant||"")+" (đang chờ duyệt)",amount:inboxVnd(it,e),date:p.txn_date}:null}
   const amt=Math.abs(+it.amount),d0=parseLocalDate(it.txn_date);
   return [...(state.transactions||[]),...(state.txnArchive||[])].find(t=>t.cardId===e.cardId&&Math.abs(Math.abs(+t.amount)-amt)<1
     &&Math.abs((parseLocalDate(t.date)-d0)/864e5)<=2)
     ||(()=>{   // hoặc trùng với dòng đứng trước trong hộp chờ
       const L=_inbox.items||[],i=L.findIndex(x=>x.id===it.id);
-      const p=L.slice(0,Math.max(i,0)).find(x=>Math.abs(Math.abs(+x.amount)-amt)<1&&(+x.amount<0)===(+it.amount<0)&&Math.abs((parseLocalDate(x.txn_date)-d0)/864e5)<=2&&inboxSuggest(x).cardId===e.cardId);
+      const p=L.slice(0,Math.max(i,0)).find(x=>!inboxCur(x)&&Math.abs(Math.abs(+x.amount)-amt)<1&&(+x.amount<0)===(+it.amount<0)&&Math.abs((parseLocalDate(x.txn_date)-d0)/864e5)<=2&&inboxSuggest(x).cardId===e.cardId);
       return p?{shop:(p.merchant||"")+" (đang chờ duyệt)",amount:+p.amount,date:p.txn_date}:null})();
 }
 async function inboxDecide(it,accept){
@@ -7611,7 +7629,9 @@ async function inboxDecide(it,accept){
   let txId=null;
   if(accept){
     if(!e.cardId){showToast("Chọn thẻ cho giao dịch trước");return}
-    const newTx={id:newTxnId(),cardId:e.cardId,shop:(e.shop||it.merchant).trim(),amount:+it.amount,category:e.category||"Khác",date:it.txn_date,src:"email"};
+    const cur=inboxCur(it),vnd=inboxVnd(it,e);
+    if(!vnd){showToast(`Nhập tỷ giá ${cur} trước khi thêm`);return}
+    const newTx={id:newTxnId(),cardId:e.cardId,shop:(e.shop||it.merchant).trim(),amount:vnd,...(cur?{fx:{cur,orig:Math.abs(+it.amount),rate:inboxRate(it,e)}}:{}),category:e.category||"Khác",date:it.txn_date,src:"email"};
     if(/^\d{4}$/.test(it.mcc||""))newTx.mcc=it.mcc;            // MCC ghi trong email (CIMB) → lưu vào GD
     else if(/^\d{4}$/.test(e.mcc||""))newTx.mcc=e.mcc;
     {const c0=ALL_CARDS.find(c=>c.id===newTx.cardId),to=catByMcc(c0,newTx);if(to)newTx.category=to}   // ngân hàng hoàn theo MCC
@@ -7636,7 +7656,7 @@ async function inboxDecide(it,accept){
   catch(err){showToast("⚠ Đã "+(accept?"thêm GD":"bỏ")+" nhưng chưa cập nhật được hộp chờ: "+(err.message||err))}
 }
 async function inboxAcceptAll(){
-  const ok=(_inbox.items||[]).filter(it=>{const e=inboxSuggest(it);return e.cardId&&!inboxDupOf(it,e)&&!(e.noShop&&!e.shop.trim())});   // GD chưa có tên shop (UOB) → để anh tự nhập
+  const ok=(_inbox.items||[]).filter(it=>{const e=inboxSuggest(it);return e.cardId&&inboxVnd(it,e)&&!inboxDupOf(it,e)&&!(e.noShop&&!e.shop.trim())});   // GD chưa có tên shop (UOB) → để anh tự nhập
   if(!ok.length){showToast("Không có dòng nào đủ điều kiện thêm nhanh");return}
   for(const it of ok)await inboxDecide(it,true);
   showToast(`✓ Đã thêm ${ok.length} giao dịch từ email`);
@@ -7711,9 +7731,21 @@ function renderInboxSheet(app){
     box.appendChild(h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:"8px"}},
       h("span",{style:{fontSize:"12px",color:"var(--text3)",minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},
         fmtDateVi(it.txn_date)+(it.txn_time?" "+it.txn_time:"")+" · "+(it.bank||"")+(it.card_last4?" ••"+it.card_last4:(it.card_hint?" ("+it.card_hint+")":""))),
-      h("span",{className:"mono",style:{fontWeight:800,fontSize:"16px",whiteSpace:"nowrap",color:refund?"var(--green)":"var(--text)"}},(refund?"↩ ":"")+money(Math.abs(+it.amount)))));
+      h("span",{className:"mono",style:{fontWeight:800,fontSize:"16px",whiteSpace:"nowrap",color:refund?"var(--green)":"var(--text)"}},(refund?"↩ ":"")+(inboxCur(it)?txaFmtOrig(Math.abs(+it.amount)).replace(".",",")+NBSP+inboxCur(it):money(Math.abs(+it.amount))))));
     // Dòng 2: nội dung gốc trong email
     box.appendChild(h("div",{className:"mono",style:{fontSize:"12px",color:"var(--text2)",margin:"2px 0 8px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},"✉️ "+it.merchant+(it.mcc?" · MCC "+it.mcc:"")));
+    // Dòng 2b: ngoại tệ → tỷ giá, tự ra số VND
+    if(inboxCur(it)){
+      const cur=inboxCur(it);inboxRate(it,e);
+      const out=h("span",{style:{fontSize:"13px",fontWeight:700,minWidth:0}}),upd=()=>{const v=Math.abs(inboxVnd(it,e));out.textContent=v?"= "+money(v):"← cần tỷ giá để thêm";out.style.color=v?"var(--text)":"var(--warn)"};
+      box.appendChild(h("div",{style:{display:"flex",gap:"6px",alignItems:"center",marginBottom:"4px"}},
+        h("span",{style:{fontSize:"12px",color:"var(--text3)",whiteSpace:"nowrap"}},"Tỷ giá "+cur),
+        h("input",{className:"input",type:"text",inputmode:"decimal",value:e.fxRate,placeholder:"vd 26.300","aria-label":"Tỷ giá "+cur,"data-fid":"inbox-fx-"+it.id,
+          style:{fontSize:"14px",padding:"8px 10px",minHeight:"38px",width:"110px",flex:"0 0 110px",boxSizing:"border-box"},
+          onInput:ev=>{e.fxRate=ev.target.value;e.fxFrom=null;upd()},onChange:()=>render()}),out));
+      upd();
+      box.appendChild(h("div",{style:{fontSize:"11.5px",color:"var(--text3)",marginBottom:"8px"}},(e.fxFrom?`Tỷ giá lần gần nhất (${fmtDateVi(e.fxFrom)}). `:"")+"Số VND là tạm tính, sửa lại theo sao kê nếu cần."));
+    }
     // Dòng 3: thẻ
     const cs=h("select",{style:{...ctl,marginBottom:"6px",display:"block"},onChange:ev=>{e.cardId=ev.target.value;const cc=ALL_CARDS.find(c=>c.id===e.cardId);
         e.category=inboxPickCat(cc,e.matchedShop?inboxMatchShop(it.merchant):null,it.mcc);render()}},
@@ -7750,8 +7782,8 @@ function renderInboxSheet(app){
     // Dòng 6: nút
     box.appendChild(h("div",{style:{display:"flex",gap:"8px",marginTop:"6px"}},
       dup?h("button",{className:"chip sel",style:{flex:"1",minHeight:"38px",fontWeight:700,justifyContent:"center"},onClick:()=>inboxDecide(it,false)},"✗ Bỏ (đã nhập)")
-         :h("button",{className:"chip sel",style:{flex:"1",minHeight:"38px",fontWeight:700,justifyContent:"center"},disabled:!e.cardId,onClick:()=>inboxDecide(it,true)},"✓ Thêm"),
-      dup?h("button",{className:"chip",style:{flex:"1",minHeight:"38px",justifyContent:"center"},disabled:!e.cardId,onClick:()=>inboxDecide(it,true)},"Vẫn thêm")
+         :h("button",{className:"chip sel",style:{flex:"1",minHeight:"38px",fontWeight:700,justifyContent:"center"},disabled:!e.cardId||(!!inboxCur(it)&&!inboxVnd(it,e)),onClick:()=>inboxDecide(it,true)},"✓ Thêm"),
+      dup?h("button",{className:"chip",style:{flex:"1",minHeight:"38px",justifyContent:"center"},disabled:!e.cardId||(!!inboxCur(it)&&!inboxVnd(it,e)),onClick:()=>inboxDecide(it,true)},"Vẫn thêm")
          :h("button",{className:"chip",style:{flex:"1",minHeight:"38px",justifyContent:"center"},onClick:()=>inboxDecide(it,false)},"✗ Bỏ")));
     sh.appendChild(box);
   });
