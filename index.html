@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612271207';</script>
+<script>window.CT_BUILD='v202612281312';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -3406,7 +3406,7 @@ function renderHeader(){
 const TABS=[{key:"home",label:"Tổng quan",icon:"🏠"},{key:"advice",label:"Tra cứu",icon:"⚡"},
             {key:"txns",label:"Giao dịch",icon:"🧾"},{key:"alerts",label:"Nhắc",icon:"⏰"},
             {key:"assets",label:"Tài sản",icon:"💰"}];
-function goTab(key){buzz(8);setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB
+function goTab(key){buzz(8);if(key==="advice")_plMode="mcc";setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB; tab Tra cứu luôn mở ở Tra MCC
 function renderTabBar(){
   const bar=h("nav",{className:"tab-bar","aria-label":"Điều hướng chính"});
   TABS.forEach(t=>{
@@ -4751,7 +4751,7 @@ function txnListNode(txns,opts){
 
 
 // ── biến module (KHÔNG persist — xem chú thích đầu file) ──
-let _plMode="txn";        // "txn" | "docs" | "mcc" | "addshop"
+let _plMode="mcc";        // "txn" | "docs" | "mcc" | "addshop"
 let _plSplit=false;       // trong mục "Quẹt thẻ nào": false = quẹt 1 thẻ, true = chia nhiều thẻ (chung ô số tiền + lĩnh vực)
 
 // Autofocus ô số tiền chỉ khi màn còn trống (chưa gõ gì) và không đang gõ ở input khác —
@@ -4810,7 +4810,7 @@ function renderAdviceTab(){
   const cards=selectedCards();
   // ── Segmented: quẹt thẻ nào (1 thẻ / chia nhiều thẻ), tài liệu BH, tra MCC, thêm shop ──
   const seg=h("div",{className:"seg"});
-  [["txn","💳 Quẹt thẻ"],["docs","🛡️ BH"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
+  [["mcc","🔎 Tra MCC"],["txn","💳 Quẹt thẻ"],["docs","🛡️ BH"],["addshop","➕ Shop"]].forEach(([k,l])=>
     seg.appendChild(h("button",{className:"seg-btn"+(_plMode===k?" on":""),
       onClick:()=>{if(_plMode!==k){_plMode=k;render()}}},l)));
   w.appendChild(seg);

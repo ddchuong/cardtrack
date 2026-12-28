@@ -3406,7 +3406,7 @@ function renderHeader(){
 const TABS=[{key:"home",label:"Tổng quan",icon:"🏠"},{key:"advice",label:"Tra cứu",icon:"⚡"},
             {key:"txns",label:"Giao dịch",icon:"🧾"},{key:"alerts",label:"Nhắc",icon:"⏰"},
             {key:"assets",label:"Tài sản",icon:"💰"}];
-function goTab(key){buzz(8);setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB
+function goTab(key){buzz(8);if(key==="advice")_plMode="mcc";setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB; tab Tra cứu luôn mở ở Tra MCC
 function renderTabBar(){
   const bar=h("nav",{className:"tab-bar","aria-label":"Điều hướng chính"});
   TABS.forEach(t=>{
@@ -4751,7 +4751,7 @@ function txnListNode(txns,opts){
 
 
 // ── biến module (KHÔNG persist — xem chú thích đầu file) ──
-let _plMode="txn";        // "txn" | "docs" | "mcc" | "addshop"
+let _plMode="mcc";        // "txn" | "docs" | "mcc" | "addshop"
 let _plSplit=false;       // trong mục "Quẹt thẻ nào": false = quẹt 1 thẻ, true = chia nhiều thẻ (chung ô số tiền + lĩnh vực)
 
 // Autofocus ô số tiền chỉ khi màn còn trống (chưa gõ gì) và không đang gõ ở input khác —
@@ -4810,7 +4810,7 @@ function renderAdviceTab(){
   const cards=selectedCards();
   // ── Segmented: quẹt thẻ nào (1 thẻ / chia nhiều thẻ), tài liệu BH, tra MCC, thêm shop ──
   const seg=h("div",{className:"seg"});
-  [["txn","💳 Quẹt thẻ"],["docs","🛡️ BH"],["mcc","🔎 Tra MCC"],["addshop","➕ Shop"]].forEach(([k,l])=>
+  [["mcc","🔎 Tra MCC"],["txn","💳 Quẹt thẻ"],["docs","🛡️ BH"],["addshop","➕ Shop"]].forEach(([k,l])=>
     seg.appendChild(h("button",{className:"seg-btn"+(_plMode===k?" on":""),
       onClick:()=>{if(_plMode!==k){_plMode=k;render()}}},l)));
   w.appendChild(seg);
