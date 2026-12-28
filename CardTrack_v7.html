@@ -1250,7 +1250,7 @@ const RISK_MB_MCC={"4111":"Vận tải khác","4131":"Vận tải khác","4789":
 function isRiskMb(t){return t.category==="Risk_MB"||!!RISK_MB_MCC[txMcc(t)]}
 window.RISK_MB_MCC=RISK_MB_MCC;
 const SHOP_SUGGESTIONS={
-  "Siêu thị":["KingFood","TopsMarket","Coop","MegaM","Emart","AnNam","BHX","BigC","Glam Beautique","Muji","Winmart","SuperSports","Giga Mall (SenseCity)"],
+  "Siêu thị":["KingFood","TopsMarket","Coop","MM Mega Market","Emart","AnNam","BHX","BigC","Glam Beautique","Muji","Winmart","SuperSports","Giga Mall (SenseCity)"],
   "Ẩm thực":["ShopeeFood","BE AN 1","Changkangkung","Artisan","CoffeeHouse","Domino","Golden Gate","GongCha","Highlands","Hoang Yen","Hokkaido","Katinat","KFC","KoiThe","Manwah","McDonalds","Paris Baguette","Petit Spearl","PheLa","Phuc Long","Pizza4Ps","Starbucks","Takashimaya","ThreeOClock","TrungNguyen","WarningZone","Wrap n Roll"],
   "Y tế":["Choray","HaiYen","Pharmacity","TMH SG","Victoria HC","Vinmec","VNVC","YDuoc","Nhà thuốc Á Châu"],
   "Giáo dục":["ReadingQ","SSC"],
@@ -1278,7 +1278,7 @@ const SHOP_CARD_MAP=[
   {shop:"Emart",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   {shop:"Glam Beautique",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   {shop:"KingFood",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
-  {shop:"MegaM",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
+  {shop:"MM Mega Market",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"],aliases:["MegaM","Mega Market","MMVN - AN PHU"]},
   {shop:"Muji",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   {shop:"Winmart",category:"Siêu thị",cardIds:["shinhan-2647","sacom-4499","sacom-3007","shb-7936"]},
   // Giga Mall: quầy thu ngân chung SENSECITY ra MCC 5411 (vd Skechers, Canifa) → tính như siêu thị, KHÔNG phải thời trang
@@ -7545,6 +7545,7 @@ try{document.addEventListener("visibilitychange",()=>{if(document.visibilityStat
 
 // Làm sạch tên shop trong email: "VNM HO CHI MINH PLX_SAI GON_CH19" → "PLX SAI GON CH19"
 function inboxCleanMerchant(m){
+  if(/^\s*(?:VNM\s+|VN\s+)?MMVN\b/i.test(String(m||"")))return "MM Mega Market";   // MM Mega Market VN, mọi chi nhánh
   return String(m||"").replace(/[_*]+/g," ")
     .replace(/^\s*(VNM|VN)\s+/i,"")
     .replace(/\b(VNPAY|ZALOPAY|SHOPEEPAY|MOMO|PAYOO|VIETQR|NAPAS)\b\s*-?/ig," ")
@@ -7987,7 +7988,9 @@ function renderShopfixSheet(app){
 
 // ═══ Đổi tên shop hàng loạt trong GD (kể cả GD về sau mới đồng bộ từ máy khác) ═══
 // 21/12/2026: Clemence = CTY SS F&B (tên trên email MSB) → tên chuẩn "Artisan"
-const SHOP_RENAMES=[{to:"Artisan",from:["Clemence","Clemence (Artisan)","CTY SS F&B"]},
+// from = đúng tên; prefix = tên bắt đầu bằng (không dấu, bỏ khoảng trắng)
+const SHOP_RENAMES=[{to:"MM Mega Market",from:["MegaM","Mega Market"],prefix:["mmvn"]},   // 28/12/2026: "MMVN - AN PHU TP.HOCHIMINH" (email CIMB)
+  {to:"Artisan",from:["Clemence","Clemence (Artisan)","CTY SS F&B"]},
   {to:"Zara",from:["CTY MITRAADIPERKASA","CTY MITRAADIPERKASA VN"]},
   {to:"Cleansui",from:["SHOWROOM CTY TNHH HAI LI","SHOWROOM CTY TNHH HAI","SHOWROOM CTY TNHH HAI LINH"]}];   // 24/12/2026: showroom máy lọc nước Cleansui   // 24/12/2026: GD Zara Đồng Khởi
 let _shopRenSig="";
@@ -7998,7 +8001,7 @@ function applyShopRenames(){
     if(sig===_shopRenSig)return;_shopRenSig=sig;
     const map=new Map();SHOP_RENAMES.forEach(r=>r.from.forEach(f=>map.set(shopKeyC(f),r.to)));
     let n=0;
-    [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const to=map.get(shopKeyC(t.shop));if(to&&t.shop!==to){t.shop=to;n++}}));
+    [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const k=shopKeyC(t.shop),to=map.get(k)||(SHOP_RENAMES.find(r=>(r.prefix||[]).some(x=>k.startsWith(x)))||{}).to;if(to&&t.shop!==to){t.shop=to;n++}}));
     if(n){persist();console.log("[shop-rename] đổi tên "+n+" GD")}
   }catch(e){console.error("applyShopRenames",e)}
 }
