@@ -8027,7 +8027,7 @@ function applyShopRenames(){
     let n=0;
     [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const k=shopKeyC(t.shop),to=map.get(k)||(SHOP_RENAMES.find(r=>(r.prefix||[]).some(x=>k.startsWith(x)))||{}).to;if(to&&t.shop!==to){t.shop=to;n++}
       const f=(SHOP_RENAMES.find(r=>r.mccFix&&r.to===t.shop)||{}).mccFix;
-      if(f&&String(t.mcc||"")===f.from&&t.date<=f.until&&!/^cimb-/.test(t.cardId||"")){t.mcc=f.to;n++}}));
+      if(f&&["",f.from].includes(String(t.mcc||""))&&t.date<=f.until&&!/^cimb-/.test(t.cardId||"")){t.mcc=f.to;n++}}));
     if(n){persist();console.log("[shop-rename] đổi tên "+n+" GD")}
   }catch(e){console.error("applyShopRenames",e)}
 }
