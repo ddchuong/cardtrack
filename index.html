@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612290851';</script>
+<script>window.CT_BUILD='v202612290855';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -2718,6 +2718,9 @@ function purgeOldTxns(){
 }
 // Toàn bộ giao dịch đã biết (kỳ hiện tại + kho lưu trữ) — dùng cho tab GD, CSV, đối chiếu
 function allTxns(){const live=new Set(state.transactions.map(t=>t.id));return state.transactions.concat((state.txnArchive||[]).filter(t=>!live.has(t.id)))}  // bỏ bản archive trùng id với GD đang sống
+// Thứ tự trong mọi ô chọn (dropdown): thẻ theo tên A→Z (tên bắt đầu bằng ngân hàng), trùng tên thì theo 4 số cuối; lĩnh vực A→Z, "Risk_MB" và "Khác" xuống cuối
+function cardsAZ(list){return [...list].sort((a,b)=>String(a.name).localeCompare(String(b.name),"vi",{sensitivity:"base",numeric:true})||String(a.last4||"").localeCompare(String(b.last4||"")))}
+function catsAZ(list){const w=c=>c==="Khác"?2:c==="Risk_MB"?1:0;return [...list].sort((a,b)=>w(a)-w(b)||String(a).localeCompare(String(b),"vi",{sensitivity:"base"}))}
 function selectedCards(){return ALL_CARDS.filter(c=>state.selectedCardIds.includes(c.id))}
 // Giao dịch thuộc kỳ đang xét: cs <= date <= cycleEnd.
 // Trước đây chỉ có chặn dưới nên giao dịch ghi ngày tương lai ăn cap của cả kỳ này lẫn kỳ sau.
@@ -4117,7 +4120,7 @@ function renderAddEv(){
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Ngày event"),h("input",{type:"date",className:"input",value:state.addEventDate,onChange:e=>setState({addEventDate:e.target.value})})));
   const cs=h("select",{onChange:e=>setState({addEventCard:e.target.value})});
   cs.appendChild(h("option",{value:""},"-- Không gắn thẻ --"));
-  cards.forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));cs.value=state.addEventCard;
+  cardsAZ(cards).forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));cs.value=state.addEventCard;
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Thẻ (tuỳ chọn)"),cs));
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Nội dung"),h("input",{type:"text",className:"input","data-fid":"add-evnote",placeholder:"Nội dung sự kiện",value:state.addEventNote,onInput:e=>{setQ({addEventNote:e.target.value});const sb=document.getElementById("ev-submit");if(sb)sb.style.opacity=(state.addEventDate&&state.addEventNote.trim())?1:.4}})));
 
@@ -5397,7 +5400,7 @@ function renderTxnTab(){
   const selC=h("select",{"aria-label":"Lọc theo thẻ",style:{flex:"1",minWidth:"0"},
     onChange:e=>{tx2Close();setState({filterCard:e.target.value})}});
   selC.appendChild(h("option",{value:"all"},"Tất cả thẻ"));
-  cards.forEach(c=>selC.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));
+  cardsAZ(cards).forEach(c=>selC.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));
   selC.value=state.filterCard;
   const dimMonth=state.txnView!=="current";
   const mIn=h("input",{type:"month","aria-label":"Lọc theo tháng",className:"month-in"+(dimMonth?" tx2-dim":""),
@@ -5436,10 +5439,24 @@ function cbMonthlyData(cards,nMonths){
       if(!tx.length&&act==null)return;
       const sp=tx.reduce((a,t)=>a+t.amount,0);m.sp=(m.sp||0)+sp;
       m.est+=est;if(act!=null)m.act+=act;else m.estNo+=est;
-      m.rows.push({card:c,est,act,sp,label:cy.label,n:tx.length,endKey:toLocalDateStr(cy.end)});
+      m.rows.push({card:c,est,act,sp,label:cy.label,n:tx.length,endKey:toLocalDateStr(cy.end),cyKey:cy.key});
     });
   });
   return months;
+}
+// Bấm 1 dòng thẻ trong Lịch sử CB → mở GD của đúng kỳ đó ngay bên dưới (mỗi lúc mở 1 dòng). where: "c" = dưới biểu đồ, "l" = danh sách
+let _cbOpen=null;
+function cbRowProps(where,x){
+  const k=where+"|"+x.card.id+"|"+x.cyKey,go=()=>{tx2Close();_cbOpen=_cbOpen===k?null:k;buzz(6);render()};
+  return {role:"button",tabindex:"0","aria-expanded":String(_cbOpen===k),onClick:go,onKeydown:e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}}}
+function cbIsOpen(where,x){return _cbOpen===where+"|"+x.card.id+"|"+x.cyKey}
+function cbCycleTxns(x){
+  const ct=cycleTxnsByKey(x.card,x.cyKey);
+  const by=x.card.cashbackCategories.map(c=>({c,v:calcCatCb(x.card,ct,c.category)})).filter(o=>o.v>0)
+    .map(o=>`${o.c.category} ${fmtK(o.v)}`+(!o.c.uncapped&&o.v>=effMaxCb(x.card,ct,o.c)*.995?" (kín trần)":""));
+  return h("div",{className:"cb-cyc",style:{margin:"2px 0 10px",padding:"6px 10px",borderRadius:"10px",border:"1px solid var(--border2)",background:"var(--card-bg)"}},
+    by.length?h("div",{className:"hint",style:{fontSize:"12px",margin:"2px 0 4px"}},"CB theo lĩnh vực: "+by.join(" · ")):null,
+    txnListNode(ct,{showCard:false,groupByDate:true,emptyText:"Không còn giao dịch của kỳ này trên máy"}));
 }
 // Theo dõi CB thực nhận (Đối chiếu, nhập CB thực nhận) — TẮT: anh chỉ cần CB ước tính theo giao dịch đã nhập
 const CB_TRACK_ACTUAL=false;
@@ -5482,13 +5499,15 @@ function cbMonthlyChart(cards){
         onClick:()=>{_cbChartN=n;_cbChartSel=null;render()}},n+" tháng")))),
     h("div",{className:"hint",style:{margin:"2px 0 4px"}},_cbChartN+" tháng: tổng cashback ",h("b",{style:{color:"var(--green)"}},fmtK(tot)+"₫")),
     svg,
-    h("div",{className:"hint",style:{fontSize:"11px"}},"Cột = CB các kỳ chốt trong tháng · Cột mờ = tháng này · Bấm cột xem từng thẻ"));
+    h("div",{className:"hint",style:{fontSize:"11px"}},"Cột = CB các kỳ chốt trong tháng · Cột mờ = tháng này · Bấm cột xem từng thẻ, bấm thẻ xem giao dịch"));
   const m=data.find(x=>x.key===_cbChartSel);
   if(m){
     const d=h("div",{style:{marginTop:"8px",borderTop:"1px solid var(--border)",paddingTop:"6px"}},
       h("div",{style:{fontWeight:"600",fontSize:"13px"}},`Tháng ${m.key.slice(5)}/${m.key.slice(0,4)}: chi ${fmtK(m.sp||0)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(m.est)}₫`)));
-    m.rows.filter(r=>r.est>0).sort((a,b)=>b.est-a.est).forEach(r=>d.appendChild(h("div",{className:"hint",style:{fontSize:"12px",display:"flex",justifyContent:"space-between",gap:"8px"}},
-      h("span",null,r.card.name+" ("+r.label+")"),h("span",null,h("span",{style:{color:"var(--text3)"}},"chi "+fmtK(r.sp||0)+" · "),h("b",{style:{color:"var(--green)"}},fmtK(r.est)+"₫")))));
+    m.rows.filter(r=>r.est>0).sort((a,b)=>b.est-a.est).forEach(r=>{const op=cbIsOpen("c",r);
+      d.appendChild(h("div",{...cbRowProps("c",r),className:"hint",style:{fontSize:"12px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:"8px",cursor:"pointer",padding:"6px 0",minHeight:"32px",...(op?{color:"var(--text)",fontWeight:"600"}:{})}},
+        h("span",null,(op?"▾ ":"▸ ")+r.card.name+" ("+r.label+")"),h("span",{style:{flexShrink:0}},h("span",{style:{color:"var(--text3)"}},"chi "+fmtK(r.sp||0)+" · "),h("b",{style:{color:"var(--green)"}},fmtK(r.est)+"₫"))));
+      if(op)d.appendChild(cbCycleTxns(r))});
     if(!m.rows.some(r=>r.est>0))d.appendChild(h("div",{className:"hint"},"Không có cashback"));
     box.appendChild(d);
   }
@@ -5510,14 +5529,16 @@ function tx2HistoryBranch(w){
       h("span",{style:{fontWeight:"600",fontSize:"12px"}},`chi ${fmtK(m.sp||0)}₫ · `,h("span",{style:{color:"var(--green)"}},`CB ${fmtK(m.est)}₫`))));
     m.rows.filter(r=>r.n>0).sort((a,b)=>b.est-a.est||b.sp-a.sp).forEach(r=>{
       const running=r.endKey>=today;
-      w.appendChild(h("div",{className:"tx2-hrow"},h("div",{className:"hist-row"},
+      const op=cbIsOpen("l",r);
+      w.appendChild(h("div",{className:"tx2-hrow",...cbRowProps("l",r),style:{cursor:"pointer"}},h("div",{className:"hist-row"},
         h("div",{style:{minWidth:0}},
           h("div",{style:{fontWeight:700,fontSize:"14px",display:"flex",alignItems:"center",gap:"5px",flexWrap:"wrap"}},
             `${r.card.name} ••${r.card.last4}`,running?h("span",{className:"badge badge-muted"},"đang chạy"):null),
-          h("div",{style:{fontSize:"var(--t-meta)",color:"var(--text3)"}},`Kỳ ${r.label} · ${r.n} GD`)),
+          h("div",{style:{fontSize:"var(--t-meta)",color:"var(--text3)"}},`${op?"▾":"▸"} Kỳ ${r.label} · ${r.n} GD`)),
         h("div",{style:{textAlign:"right",flexShrink:0}},
           h("div",{className:"mono",style:{fontWeight:800}},money(r.sp)),
           h("div",{className:"mono",style:{fontSize:"13px",color:"var(--green)"}},"CB ước tính "+fmtK(r.est))))));
+      if(op)w.appendChild(cbCycleTxns(r));
     });
   });
 }
@@ -5991,7 +6012,7 @@ function renderAddTxn(){
 
   // ── 2. THẺ ──
   const cs=h("select",{id:"add-card-sel",onChange:e=>{const nc=ALL_CARDS.find(c=>c.id===e.target.value);_txaMccTouched=false;setState(state.editTxnId?{addCardId:e.target.value}:{addCardId:e.target.value,addCategory:nc?.cashbackCategories[0]?.category||"",addShop:"",addMcc:""})}});
-  cards.forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));cs.value=state.addCardId;
+  cardsAZ(cards).forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));cs.value=state.addCardId;
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"add-card-sel"},"Thẻ"),cs));
 
   // ── 3. LĨNH VỰC ──
@@ -6001,8 +6022,8 @@ function renderAddTxn(){
     selCard.cashbackCategories.filter(c=>effRate(selCard,_ctS,c)>0||c.category===state.addCategory)
       .forEach(c=>catS.appendChild(h("option",{value:c.category},`${CAT_ICONS[c.category]||""} ${c.label||c.category} (${fmtRate(effRate(selCard,_ctS,c))})`)));
     catS.appendChild(h("option",{value:"",disabled:"true"},"───── Khác ─────"));
-    CATEGORIES.filter(c=>!selCard.cashbackCategories.find(cb=>cb.category===c)).forEach(c=>catS.appendChild(h("option",{value:c},`${CAT_ICONS[c]||""} ${c}`)));
-  }else CATEGORIES.forEach(c=>catS.appendChild(h("option",{value:c},(CAT_ICONS[c]||"")+" "+c)));
+    catsAZ(CATEGORIES.filter(c=>!selCard.cashbackCategories.find(cb=>cb.category===c))).forEach(c=>catS.appendChild(h("option",{value:c},`${CAT_ICONS[c]||""} ${c}`)));
+  }else catsAZ(CATEGORIES).forEach(c=>catS.appendChild(h("option",{value:c},(CAT_ICONS[c]||"")+" "+c)));
   catS.value=state.addCategory;
   const cg=h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"add-cat-sel"},"Lĩnh vực"),catS);
   if(selCard&&state.addCategory&&!selCard.cashbackCategories.find(c=>c.category===state.addCategory))
@@ -6292,14 +6313,14 @@ function alInsForm(cards){
   w.appendChild(h("div",{className:"al-qform-name"},"Trả góp mới"));
   const cs=h("select",{"aria-label":"Thẻ trả góp",
     onChange:e=>{alInsDraft.cardId=e.target.value;render()}});
-  cards.forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));
+  cardsAZ(cards).forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));
   cs.value=d.cardId||(cards[0]?cards[0].id:"");
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Thẻ"),cs));
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"al-ins-shop"},"Shop"),
     h("input",{className:"input",id:"al-ins-shop","data-fid":"al-ins-shop",placeholder:"VD: FPT Shop, Apple Store",
       value:d.shop,onInput:e=>{alInsDraft.shop=e.target.value;render()}})));
   const catS=h("select",{"aria-label":"Lĩnh vực",onChange:e=>{alInsDraft.category=e.target.value;render()}});
-  CATEGORIES.forEach(c=>catS.appendChild(h("option",{value:c},(CAT_ICONS[c]||"")+" "+c)));
+  catsAZ(CATEGORIES).forEach(c=>catS.appendChild(h("option",{value:c},(CAT_ICONS[c]||"")+" "+c)));
   catS.value=d.category||"Khác";
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Lĩnh vực"),catS));
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"al-ins-total"},"Tổng tiền"),
@@ -6406,14 +6427,14 @@ function alRecForm(cards){
   w.appendChild(h("div",{className:"al-qform-name"},"Định kỳ mới"));
   const cs=h("select",{"aria-label":"Thẻ định kỳ",
     onChange:e=>{alRecDraft.cardId=e.target.value;render()}});
-  cards.forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));
+  cardsAZ(cards).forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));
   cs.value=d.cardId||(cards[0]?cards[0].id:"");
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Thẻ"),cs));
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"al-rec-shop"},"Shop"),
     h("input",{className:"input",id:"al-rec-shop","data-fid":"al-rec-shop",placeholder:"VD: Netflix, Spotify",
       value:d.shop,onInput:e=>{alRecDraft.shop=e.target.value;render()}})));
   const catS=h("select",{"aria-label":"Lĩnh vực",onChange:e=>{alRecDraft.category=e.target.value;render()}});
-  CATEGORIES.forEach(c=>catS.appendChild(h("option",{value:c},(CAT_ICONS[c]||"")+" "+c)));
+  catsAZ(CATEGORIES).forEach(c=>catS.appendChild(h("option",{value:c},(CAT_ICONS[c]||"")+" "+c)));
   catS.value=d.category||"Khác";
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Lĩnh vực"),catS));
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl",htmlFor:"al-rec-amt"},"Số tiền / tháng"),
@@ -6949,7 +6970,7 @@ function stPromoForm() {
     h("select", {
       className: "input", "aria-label": "Thẻ áp dụng ưu đãi", value: d.cardId,
       onChange: e => { d.cardId = e.target.value; render(); }
-    }, ...cards.map(c => h("option", { value: c.id }, c.name))),
+    }, ...cardsAZ(cards).map(c => h("option", { value: c.id }, c.name + " ••" + c.last4))),
     h("input", {
       type: "text", className: "input", "data-fid": "st2-promo-title",
       placeholder: "Tên ưu đãi (vd: Hoàn 10% siêu thị Tết)", value: d.title,
@@ -7079,7 +7100,7 @@ function stPromoEditRow(p, cards) {
     p.feedId ? h("div", { className: "hint" }, "Thẻ: " + promoCardNames(p) + " (đổi thẻ ở tab Nhắc → Ưu đãi)") : h("select", {
       className: "input", "aria-label": "Thẻ áp dụng", value: p.cardId,
       onChange: e => st2UpdatePromo(p.id, { cardId: e.target.value })
-    }, ...cards.map(c => h("option", { value: c.id }, c.name))),
+    }, ...cardsAZ(cards).map(c => h("option", { value: c.id }, c.name + " ••" + c.last4))),
     h("input", {
       type: "text", className: "input", "data-fid": "st2-edit-title-" + p.id, value: p.title,
       placeholder: "Tên ưu đãi", onInput: e => st2UpdatePromo(p.id, { title: e.target.value }, true)
@@ -7773,14 +7794,14 @@ function renderInboxSheet(app){
     const cs=h("select",{style:{...ctl,marginBottom:"6px",display:"block"},onChange:ev=>{e.cardId=ev.target.value;const cc=ALL_CARDS.find(c=>c.id===e.cardId);
         e.category=inboxPickCat(cc,e.matchedShop?inboxMatchShop(it.merchant):null,it.mcc);render()}},
       h("option",{value:""},e.nCards?"— chọn thẻ —":"— thẻ "+(it.card_last4?"••"+it.card_last4:(it.card_hint||"?"))+" không có trong app, chọn thẻ —"));
-    const opts=inboxCardsFor(it.card_last4,it.bank);(opts.length?opts:selCards).forEach(c=>cs.appendChild(h("option",{value:c.id,selected:c.id===e.cardId},c.name+" ••"+c.last4)));
+    const opts=inboxCardsFor(it.card_last4,it.bank);cardsAZ(opts.length?opts:selCards).forEach(c=>cs.appendChild(h("option",{value:c.id,selected:c.id===e.cardId},c.name+" ••"+c.last4)));
     if(opts.length&&!opts.some(c=>c.id===e.cardId)&&card)cs.appendChild(h("option",{value:card.id,selected:true},card.name+" ••"+card.last4));
     box.appendChild(cs);
     // Dòng 4: tên shop + lĩnh vực
     const row=h("div",{style:{display:"flex",gap:"6px",marginBottom:"6px",minWidth:0}});
     const si=h("input",{className:"input",type:"text",value:e.shop,placeholder:"Tên shop",style:{...ctl,flex:"1 1 55%",width:"auto",minWidth:0},onChange:ev=>{e.shop=ev.target.value;const m=inboxMatchShop(e.shop);
       if(m){if(!e.emailMcc)e.mcc=/^\d{4}$/.test(m.mcc||"")?m.mcc:e.mcc;e.matchedShop=true;e.category=inboxPickCat(ALL_CARDS.find(c=>c.id===e.cardId),m,it.mcc)}render()}});
-    const cats=card?[...new Set([...card.cashbackCategories.map(x=>x.category),...CATEGORIES])]:CATEGORIES;
+    const cats=card?[...new Set([...catsAZ(card.cashbackCategories.map(x=>x.category)),...catsAZ(CATEGORIES)])]:catsAZ(CATEGORIES);
     const ct=h("select",{style:{...ctl,flex:"1 1 45%",width:"auto",minWidth:0},onChange:ev=>{e.category=ev.target.value}});
     cats.forEach(c=>ct.appendChild(h("option",{value:c,selected:c===e.category},(CAT_ICONS[c]||"")+" "+c)));
     row.appendChild(si);row.appendChild(ct);box.appendChild(row);
@@ -7994,7 +8015,7 @@ function renderShopfixSheet(app){
         onInput:e=>{d.mcc=e.target.value.replace(/\D/g,"").slice(0,4);if(e.target.value!==d.mcc)e.target.value=d.mcc;
           if(d.mcc.length===4&&!d.category){const c=mccCatCandidates(d.mcc,[])[0];if(c){d.category=c;cs.value=c}}}});
       const cs=h("select",{style:{...ctl,flex:"1 1 auto",width:"auto",minWidth:0},onChange:e=>{d.category=e.target.value}},
-        h("option",{value:""},"— lĩnh vực —"),...CATEGORIES.filter(c=>c!=="Risk_MB").map(c=>h("option",{value:c,selected:c===d.category},(CAT_ICONS[c]||"")+" "+c)));
+        h("option",{value:""},"— lĩnh vực —"),...catsAZ(CATEGORIES.filter(c=>c!=="Risk_MB")).map(c=>h("option",{value:c,selected:c===d.category},(CAT_ICONS[c]||"")+" "+c)));
       row.appendChild(mc);row.appendChild(cs);box.appendChild(nm);box.appendChild(row);
       box.appendChild(h("div",{className:"hint",style:{fontSize:"11.5px",marginBottom:"6px"}},"MCC xem trong app ngân hàng (chi tiết giao dịch). Tên email sẽ được lưu làm tên gọi khác."));
       box.appendChild(h("button",{className:"chip sel",style:{width:"100%",minHeight:"38px",fontWeight:700,justifyContent:"center",marginBottom:"6px"},disabled:_sf.busy,onClick:()=>sfCreate(g)},"💾 Lưu shop mới & sửa GD"));
@@ -8337,7 +8358,7 @@ function advAddShop(){
     onInput:e=>{_addShopDraft.mcc=e.target.value.replace(/[^\d]/g,"").slice(0,4)}});
   const catSel=h("select",{style:inpStyle,onChange:e=>{_addShopDraft.category=e.target.value}});
   catSel.appendChild(h("option",{value:""},"— chọn lĩnh vực —"));
-  (window.CATEGORIES||["Siêu thị","Ẩm thực","Du lịch","Online","Online Shopee/Tiktok","Bảo hiểm","Y tế","Giáo dục","Thời trang","Di chuyển","Giải trí","Vé Vietjet","Nước ngoài","Khác"])
+  catsAZ(CATEGORIES)
     .forEach(c=>{const op=h("option",{value:c},c);if(_addShopDraft.category===c)op.selected=true;catSel.appendChild(op)});
 
   w.appendChild(h("label",{style:lblStyle},"Tên shop *"));w.appendChild(nameIn);
