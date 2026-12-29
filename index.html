@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612281608';</script>
+<script>window.CT_BUILD='v202612290840';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -1297,7 +1297,7 @@ const SHOP_CARD_MAP=[
   {shop:"GongCha",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Highlands",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Hoang Yen",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
-  {shop:"Hokkaido",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
+  {shop:"Hokkaido",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"],aliases:["Sushi Hokkaido Sachi","CTCP TAKAHIRO"]},
   {shop:"Katinat",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"KFC",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"KoiThe",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
@@ -8012,6 +8012,8 @@ function renderShopfixSheet(app){
 // 21/12/2026: Clemence = CTY SS F&B (tên trên email MSB) → tên chuẩn "Artisan"
 // from = đúng tên; prefix = tên bắt đầu bằng (không dấu, bỏ khoảng trắng)
 const SHOP_RENAMES=[{to:"MM Mega Market",from:["MegaM","Mega Market"],prefix:["mmvn"]},   // 28/12/2026: "MMVN - AN PHU TP.HOCHIMINH" (email CIMB)
+  // 29/12/2026: CTCP Takahiro = Sushi Hokkaido Sachi. MCC thật 5814 (app MB, 03/11/2026) → GD cũ đang ghi 5812 theo kho shop thì sửa lại (trừ CIMB: MCC lấy thẳng từ email)
+  {to:"Hokkaido",from:["Sushi Hokkaido Sachi","Sushi Hokkaido"],prefix:["ctcptakahiro","takahiro"],mccFix:{from:"5812",to:"5814",until:"2026-12-29"}},
   {to:"Artisan",from:["Clemence","Clemence (Artisan)","CTY SS F&B"]},
   {to:"Zara",from:["CTY MITRAADIPERKASA","CTY MITRAADIPERKASA VN"]},
   {to:"Cleansui",from:["SHOWROOM CTY TNHH HAI LI","SHOWROOM CTY TNHH HAI","SHOWROOM CTY TNHH HAI LINH"]}];   // 24/12/2026: showroom máy lọc nước Cleansui   // 24/12/2026: GD Zara Đồng Khởi
@@ -8023,7 +8025,9 @@ function applyShopRenames(){
     if(sig===_shopRenSig)return;_shopRenSig=sig;
     const map=new Map();SHOP_RENAMES.forEach(r=>r.from.forEach(f=>map.set(shopKeyC(f),r.to)));
     let n=0;
-    [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const k=shopKeyC(t.shop),to=map.get(k)||(SHOP_RENAMES.find(r=>(r.prefix||[]).some(x=>k.startsWith(x)))||{}).to;if(to&&t.shop!==to){t.shop=to;n++}}));
+    [tx,ar].forEach(list=>list.forEach(t=>{if(!t||!t.shop)return;const k=shopKeyC(t.shop),to=map.get(k)||(SHOP_RENAMES.find(r=>(r.prefix||[]).some(x=>k.startsWith(x)))||{}).to;if(to&&t.shop!==to){t.shop=to;n++}
+      const f=(SHOP_RENAMES.find(r=>r.mccFix&&r.to===t.shop)||{}).mccFix;
+      if(f&&String(t.mcc||"")===f.from&&t.date<=f.until&&!/^cimb-/.test(t.cardId||"")){t.mcc=f.to;n++}}));
     if(n){persist();console.log("[shop-rename] đổi tên "+n+" GD")}
   }catch(e){console.error("applyShopRenames",e)}
 }
