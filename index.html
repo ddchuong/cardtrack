@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612311627';</script>
+<script>window.CT_BUILD='v202612311633';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -261,7 +261,7 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 .row-btn:active{transform:scale(.995)}
 .stripe{width:4px;align-self:stretch;border-radius:2px;flex-shrink:0;min-height:34px}
 /* FAB — action ghi chính, luôn trong vùng ngón tay và không thể bị cắt */
-.fab{position:fixed;right:16px;bottom:calc(70px + max(env(safe-area-inset-bottom),8px));width:56px;height:56px;border-radius:28px;border:none;background:var(--accent2);color:#fff;font-size:26px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:30;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fab{position:fixed;right:max(16px,calc(50vw - 224px));bottom:calc(70px + max(env(safe-area-inset-bottom),8px));width:56px;height:56px;border-radius:28px;border:none;background:var(--accent2);color:#fff;font-size:26px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:30;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .fab:active{transform:scale(.94)}
 [data-theme="light"] .fab{box-shadow:0 6px 20px rgba(11,98,196,.3)}
 /* Sheet (settings / confirm) */
@@ -293,7 +293,7 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 
 /* Alerts banner (Cards tab) */
 .alert-box{border-radius:var(--radius-sm);padding:4px 12px;margin-bottom:10px;background:var(--warnBg);border:1px solid var(--warnBorder)}
-.alert-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);font-family:var(--font-body);padding:7px 0;cursor:pointer}
+.alert-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);font-family:var(--font-body);padding:7px 0;cursor:pointer;text-align:left}
 .alert-row+.alert-row{border-top:1px dashed var(--warnBorder)}
 .alert-ic{flex-shrink:0;font-size:14px}
 .alert-row b{font-weight:800}
@@ -3412,7 +3412,7 @@ function renderHeader(){
 const TABS=[{key:"home",label:"Tổng quan",icon:"🏠"},{key:"advice",label:"Tra cứu",icon:"⚡"},
             {key:"txns",label:"Giao dịch",icon:"🧾"},{key:"alerts",label:"Nhắc",icon:"⏰"},
             {key:"assets",label:"Tài sản",icon:"💰"}];
-function goTab(key){buzz(8);if(key==="advice")_plMode="mcc";setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB; tab Tra cứu luôn mở ở Tra MCC
+function goTab(key){buzz(8);_evBack=false;if(key==="advice")_plMode="mcc";setState({tab:key,detailCardId:null,editTxnId:null,ptnCardId:null,sheet:null,...(key==="txns"?{txnView:"history"}:{})})}  // tab Giao dịch mở mặc định ở Lịch sử CB; tab Tra cứu luôn mở ở Tra MCC
 function renderTabBar(){
   const bar=h("nav",{className:"tab-bar","aria-label":"Điều hướng chính"});
   TABS.forEach(t=>{
@@ -4025,7 +4025,7 @@ function bulkPasteAfSpend(card,cycles){
 function renderAddTab(){
   const w=h("div",null),tr=h("div",{className:"form-tabs"});
   tr.appendChild(h("button",{className:"form-tab"+(state.addMode==="txn"?" active":""),onClick:()=>setState({addMode:"txn"})},"💳 Giao dịch"));
-  tr.appendChild(h("button",{className:"form-tab"+(state.addMode==="event"?" active":""),onClick:()=>setState({addMode:"event",editTxnId:null})},"📅 Event"));
+  tr.appendChild(h("button",{className:"form-tab"+(state.addMode==="event"?" active":""),onClick:()=>setState({addMode:"event",editTxnId:null})},"📅 Nhắc việc"));
   w.appendChild(tr);w.appendChild(state.addMode==="txn"?renderAddTxn():renderAddEv());return w;
 }
 
@@ -4105,12 +4105,12 @@ function renderAddEv(){
     if(ba!==bb)return ba.localeCompare(bb);
     return a.name.localeCompare(b.name,"vi");
   });
-  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Ngày event"),h("input",{type:"date",className:"input",value:state.addEventDate,onChange:e=>setState({addEventDate:e.target.value})})));
+  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Ngày nhắc"),h("input",{type:"date",className:"input",value:state.addEventDate,onChange:e=>setState({addEventDate:e.target.value})})));
   const cs=h("select",{onChange:e=>setState({addEventCard:e.target.value})});
   cs.appendChild(h("option",{value:""},"-- Không gắn thẻ --"));
   cardsAZ(cards).forEach(c=>cs.appendChild(h("option",{value:c.id},`${c.name} ${c.cardNum||"****"+c.last4}`)));cs.value=state.addEventCard;
   w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Thẻ (tuỳ chọn)"),cs));
-  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Nội dung"),h("input",{type:"text",className:"input","data-fid":"add-evnote",placeholder:"Nội dung sự kiện",value:state.addEventNote,onInput:e=>{setQ({addEventNote:e.target.value});const sb=document.getElementById("ev-submit");if(sb)sb.style.opacity=(state.addEventDate&&state.addEventNote.trim())?1:.4}})));
+  w.appendChild(h("div",{className:"fg"},h("label",{className:"lbl"},"Nội dung"),h("input",{type:"text",className:"input","data-fid":"add-evnote",placeholder:"VD: Trả nợ thẻ VCB, gia hạn bảo hiểm…",value:state.addEventNote,onInput:e=>{setQ({addEventNote:e.target.value});const sb=document.getElementById("ev-submit");if(sb)sb.style.opacity=(state.addEventDate&&state.addEventNote.trim())?1:.4}})));
 
   const canS=state.addEventDate&&state.addEventNote.trim();
   w.appendChild(h("button",{className:"submit",id:"ev-submit",style:{background:"var(--purple)",opacity:canS?1:.4},onClick:()=>{
@@ -4120,11 +4120,12 @@ function renderAddEv(){
     const newEv={id:"ev-"+Date.now(),date:state.addEventDate,title:state.addEventNote.trim(),sub:card?`${card.name} ${card.cardNum||"****"+card.last4}`:null,cardId:state.addEventCard||null,isAuto:false};
     state.events.push(newEv);
     state.addEventDate="";state.addEventNote="";state.addEventCard="";persist();buzz(18);
+    if(_evBack){_evBack=false;_alView="all";state.tab="alerts";state.addMode="txn"}
     askConfirm({title:"Thêm vào Lịch iPhone?",body:"Xuất file .ics để iPhone nhắc bạn đúng ngày. Bỏ qua thì nhắc vẫn nằm trong app.",
       okLabel:"Thêm vào Lịch",cancelLabel:"Chỉ trong app",
       onOk:()=>addOneToCal(newEv),onCancel:()=>showToast("✓ Đã thêm nhắc (chưa vào Lịch)")});
     render();
-  }},"+ Thêm Event"));
+  }},"+ Thêm nhắc"));
 
   const past=state.events.filter(e=>e.date<toLocalDateStr(new Date()));
   if(past.length){
@@ -6538,6 +6539,10 @@ function renderCardAlertsBlock(){
 }
 
 let _alView="all";   // "all" = nhắc chung, "promo" = ưu đãi mới, "ptn" = phí thường niên
+// Lối tắt tới form "📅 Nhắc việc"; lưu xong quay lại tab Nhắc
+function alAddEvBtn(){return h("button",{className:"chip sel",style:{width:"100%",justifyContent:"center",minHeight:"44px",margin:"0 0 10px",fontWeight:800},
+  onClick:()=>{buzz(8);_evBack=true;setState({tab:"add",addMode:"event",editTxnId:null,detailCardId:null,sheet:null,addEventDate:state.addEventDate||toLocalDateStr(new Date(Date.now()+864e5))})}},"＋ Thêm nhắc")}
+let _evBack=false;
 function renderAlertsTab(){
   const w=h("div",null);
   const segA=h("div",{className:"seg"});
@@ -6566,6 +6571,7 @@ function renderAlertsTab(){
       h("div",{className:"es-ic"},"🎉"),
       h("div",{className:"es-t"},"Không có gì cần nhắc"),
       h("div",{className:"es-s"},"Mọi sao kê đã ổn — cứ yên tâm chi tiêu")));
+    w.appendChild(alAddEvBtn());
     w.appendChild(h("div",{className:"ev-section"},"🛍️ Trả góp"));
     w.appendChild(alInsSection(cards,insList));
     w.appendChild(h("div",{className:"ev-section"},"🔁 Chi tiêu định kỳ"));
@@ -6573,6 +6579,7 @@ function renderAlertsTab(){
     return w;
   }
 
+  w.appendChild(alAddEvBtn());
   // ── Số lớn nhất của màn này: TỔNG TIỀN PHẢI TRẢ (dư nợ sao kê gần nhất) ──
   // Trả góp/định kỳ là nghĩa vụ khác thời điểm — KHÔNG cộng vào số này, chỉ ghi thêm ở footer.
   const heroFoot=h("div",{className:"hero-foot"},

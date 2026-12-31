@@ -1,5 +1,5 @@
 // Bump this on every deploy so old caches get purged and clients pick up new code.
-const CACHE_NAME='cardtrack-v202612311627';
+const CACHE_NAME='cardtrack-v202612311633';
 const APP_SHELL=['./','./index.html'];
 // Thư viện Supabase (đúng phiên bản khai trong index.html) — kho riêng, không xoá khi lên bản mới
 const LIB_CACHE='cardtrack-lib-1';
