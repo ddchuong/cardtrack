@@ -7010,7 +7010,7 @@ function stPromoEditRow(p, cards) {
 // shops:["FPT"] = chỉ tính GD có tên shop chứa 1 trong các từ này (không phân biệt dấu/hoa thường); bỏ trống = mọi GD.
 function promoTrackStatus(p){
   const k=p.track,ids=promoIdsOf(p),ex=(k.excludeMcc||[]).map(String),from=p.start||"",sh=(k.shops||[]).map(shopKeyC).filter(Boolean);
-  const tx=allTxns().filter(t=>ids.includes(t.cardId)&&t.date>=from&&(!p.end||t.date<=p.end)&&!t.insId&&!t.recId&&!t.provKey)
+  const tx=allTxns().filter(t=>ids.includes(t.cardId)&&t.date>=from&&(!p.end||t.date<=p.end)&&!t.insId&&(k.incRec||!t.recId)&&!t.provKey)
     .filter(t=>{const m=ex.length?txMcc(t):"";return !(m&&ex.includes(m))}).filter(t=>!sh.length||sh.some(x=>shopKeyC(t.shop).includes(x)));
   const ok=tx.filter(t=>t.amount>0&&t.amount>=(k.minTxn||0));
   const val=k.mode==="max"?ok.reduce((m,t)=>Math.max(m,t.amount),0):Math.max(ok.concat(tx.filter(isRefund)).reduce((s,t)=>s+t.amount,0),0);
@@ -7018,11 +7018,12 @@ function promoTrackStatus(p){
   return {val,count:ok.length,need,countOk:ok.length>=need,hit,next,top:tiers[tiers.length-1]};
 }
 function promoTrackNode(p){
-  const s=promoTrackStatus(p),isMax=p.track.mode==="max",lines=[];
+  const s=promoTrackStatus(p),isMax=p.track.mode==="max",lines=[],unit=p.track.unit;
+  const gift=x=>unit?x.get+" "+unit:"thưởng "+money(x.get);  // unit: quà không phải tiền, vd "lượt phòng chờ"
   lines.push((isMax?"GD lớn nhất ":"Đã chi ")+((p.track.shops||[]).length?"tại "+p.track.shops.join(" / ")+" ":"")+fmtK(s.val)+"₫"+(s.need?` · ${Math.min(s.count,s.need)}/${s.need} giao dịch`:""));
-  if(s.hit)lines.push((s.countOk?"✓ Đạt mốc ":"Đạt mốc ")+fmtK(s.hit.at)+"₫ → thưởng "+money(s.hit.get)+(s.countOk?" (nếu còn suất)":""));
+  if(s.hit)lines.push((s.countOk?"✓ Đạt mốc ":"Đạt mốc ")+fmtK(s.hit.at)+"₫ → "+gift(s.hit)+(s.countOk?" (nếu còn suất)":""));
   if(!s.countOk)lines.push(`Cần thêm ${s.need-s.count} giao dịch`);
-  if(s.next)lines.push(isMax?`Cần 1 GD từ ${fmtK(s.next.at)}₫ → thưởng ${money(s.next.get)}`:`Chi thêm ${fmtK(s.next.at-s.val)}₫ → thưởng ${money(s.next.get)}`);
+  if(s.next)lines.push(isMax?`Cần 1 GD từ ${fmtK(s.next.at)}₫ → ${gift(s.next)}`:`Chi thêm ${fmtK(s.next.at-s.val)}₫ → ${gift(s.next)}`);
   const goal=(s.next||s.top).at,pct=goal>0?Math.min(s.val/goal*100,100):0;
   return h("div",{style:{margin:"6px 0"}},
     h("div",{className:"bar-track",style:{height:"6px",borderRadius:"3px",background:"var(--bg4)",overflow:"hidden"}},
@@ -7201,7 +7202,8 @@ function pfProg(g){if(!g||typeof g!=="object")return null;let rate=pfNum(g.rate)
 function pfTrack(k){if(!k||typeof k!=="object"||!Array.isArray(k.tiers))return null;
   const tiers=k.tiers.map(x=>({at:pfNum(x&&x.at),get:pfNum(x&&x.get)})).filter(x=>x.at&&x.get).sort((a,b)=>a.at-b.at);
   return tiers.length?{mode:k.mode==="max"?"max":"sum",minCount:pfNum(k.minCount),minTxn:pfNum(k.minTxn),tiers,excludeMcc:(Array.isArray(k.excludeMcc)?k.excludeMcc:[]).map(String),
-    ...(Array.isArray(k.shops)&&k.shops.length?{shops:k.shops.map(String)}:{})}:null}
+    ...(Array.isArray(k.shops)&&k.shops.length?{shops:k.shops.map(String)}:{}),
+    ...(typeof k.unit==="string"&&k.unit.trim()?{unit:k.unit.trim().slice(0,40)}:{}),...(k.incRec===true?{incRec:true}:{})}:null}
 function pfUnsave(p,quiet){
   const old=pfSaved(p);if(!old.length)return;
   state.promos=state.promos.filter(x=>x.feedId!==p.id);
