@@ -1018,7 +1018,7 @@ let ALL_CARDS=[
   // ── CIMB (calendar month, independent cats) ──
   {id:"cimb-6112",name:"CIMB Revi",network:"Visa",last4:"6112",cardNum:"472626****6112",stmtDay:25,dueDay:8,color:"#8B0020",
     cashbackCategories:[
-      {"category":"Siêu thị","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"label":"Siêu thị / CHTL (5411, 5499 — POS)","onlyMcc":["5411","5499"]},
+      {"category":"Siêu thị","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"label":"Siêu thị / CHTL (5411, 5499)","onlyMcc":["5411","5499"]},
       {"category":"Du lịch","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000},
       {"category":"Online","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"label":"Mua sắm trực tuyến (MCC 5262)","onlyMcc":["5262"]},
       {"category":"Di chuyển","rate":0.2,"maxCashback":100000,"maxSpend":500000,"catMin":400000,"onlyMcc":["4121"]},
@@ -1026,8 +1026,8 @@ let ALL_CARDS=[
     ],
     minSpend:3000000,
     calendarMonth:true,
-    cbUntil:"2026-12-31",
-    note:"KM Q4/2026 (01/10–31/12/2026 hoặc hết ngân sách), KH thường: 5 nhóm 20% — Di chuyển (4121), Siêu thị/CHTL (5411, 5499, POS), Mua sắm online (5262), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838), Phí dịch vụ định kỳ (4899, 5815): mỗi nhóm tối đa 100K & phải chi ≥400K/nhóm; tổng tối đa 500K/tháng; tổng chi tối thiểu 3tr/tháng; tháng dương lịch. Thể lệ Q1/2027 chưa công bố — cập nhật khi có.",
+    cbUntil:"2027-03-31",
+    note:"KM Q1/2027 (01/01–31/03/2027 hoặc hết ngân sách 200tr, ai chi trước được trước), KH thường: 5 nhóm 20% — Di chuyển (4121), Siêu thị/CHTL (5411, 5499), Mua sắm online (5262), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838), Phí dịch vụ định kỳ online (4899, 5815): mỗi nhóm tối đa 100K & phải chi ≥400K/nhóm; tổng tối đa 500K/tháng; tổng chi tối thiểu 3tr/tháng; tháng dương lịch. Chỉ tính giao dịch bằng VND. Siêu thị online: trang web ghi chỉ POS, thể lệ PDF ghi cả POS và online. Tiền hoàn vào tài khoản thanh toán CIMB (phải còn hoạt động), chốt ngày 25 tháng sau, trả trong 10 ngày làm việc.",
     annualFee:200000,
     afNext:"2026-10",
     afWaive:"12tr/năm",
@@ -1044,12 +1044,12 @@ let ALL_CARDS=[
     ],
     minSpend:10000000,
     calendarMonth:true,
-    note:"KM Preferred Q4/2026 (01/10–31/12/2026): cố định Di chuyển (4121), Siêu thị (5411, 5499), Mua sắm (5262, 5311, 5611, 5621, 5641, 5651, 5691), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838) + 1 nhóm tự chọn trên OCTO (anh chọn Giáo dục: 8211, 8220, 8299). Tổng chi 10–<50tr/tháng: 20% mỗi nhóm tối đa 200K, phải chi ≥800K/nhóm; ≥50tr: tối đa 400K/nhóm nhưng phải chi ≥2tr/nhóm. Tổng tối đa 2tr/tháng. Tháng dương lịch. Thể lệ Q1/2027 chưa công bố.",
+    note:"KM Preferred Q1/2027 (01/01–31/03/2027 hoặc hết ngân sách 135tr, ai chi trước được trước): cố định Di chuyển (4121), Siêu thị (5411, 5499), Mua sắm (5262, 5311, 5611, 5621, 5641, 5651, 5691), Du lịch (4511, 4722, 7011, 3000–3308, 3501–3838) + 1 nhóm tự chọn trên OCTO trước đầu quý (app đang để Giáo dục: 8211, 8220, 8299; không chọn thì CIMB tự đặt Ăn uống: 5812, 5813, 5814). Tổng chi 10–<50tr/tháng: 20% mỗi nhóm tối đa 200K, phải chi ≥800K/nhóm; ≥50tr: tối đa 400K/nhóm nhưng phải chi ≥2tr/nhóm. Tổng tối đa 2tr/tháng. Tháng dương lịch. Tiền hoàn vào tài khoản thanh toán CIMB (phải còn hoạt động), chốt ngày 25 tháng sau, trả trong 10 ngày làm việc.",
     annualFee:0,
     afNext:"2027-08",
     afWaive:"Miễn phí — KH Ưu tiên",
     tierThreshold:50000000,
-    cbUntil:"2026-12-31"},
+    cbUntil:"2027-03-31"},
 
   // ── SHB MC Cashback (firstCatOnly; 2 nhóm cap; tổng max 500K/kỳ) ──
   {id:"shb-7936",name:"SHB MC Cashback",network:"MC",last4:"7936",cardNum:"533398****7936",stmtDay:5,dueDay:20,color:"#E4002B",
@@ -6887,7 +6887,7 @@ function stPromoForm() {
 
 // Seed 1 lần: chương trình UOB "Chi tiêu hết ý – Tiền hoàn đầy ví" (Group B của anh, 3 giai đoạn). Id cố định → không trùng khi sync.
 // Seed 1 lần: KM Agribank Lộc Việt (để app nhắc trước khi hết hạn 31/03/2027)
-// Seed 1 lần: KM quý của CIMB Revi 6112 (Q4/2026) — hiện ở Tổng quan + nhắc trước khi hết quý
+// Seed 1 lần: KM quý của CIMB Revi & Revi Preferred (Q1/2027) — hiện ở Tổng quan + nhắc trước khi hết quý
 // Seed 1 lần: KM VietinBank Visa Cashback 09–12/2026 (nhắc hết hạn + ưu đãi mở mới 200K)
 // Seed 1 lần: KM "Mở khóa lễ hội / Happy Festival" — hoàn gấp đôi vào ngày lễ (30/10–31/12/2026)
 function seedVtbFestival(){
@@ -6916,18 +6916,18 @@ function seedVtbCashback(){
     localStorage.setItem("ct7-rm-vtb-base-promo","1");
   }catch(e){console.error("seedVtbCashback",e)}
 }
-function seedCimbQ4(){
+function seedCimbQ1(){
   try{
-    if(localStorage.getItem("ct7-seed-cimb-6112-2026q4"))return;
-    if(!ALL_CARDS.find(c=>c.id==="cimb-6112"))return;
-    const id="promo-cimb-6112-2026q4";
-    if(!(state.promos||[]).some(x=>x.id===id)){
-      state.promos=[...(state.promos||[]),{id,cardId:"cimb-6112",title:"CIMB Revi — KM Q4/2026 (20% × 4 lĩnh vực)",start:"2026-10-01",end:"2026-12-31",
-        note:"Siêu thị / Du lịch / Mua sắm online / Di chuyển: 20%, mỗi lĩnh vực tối đa 100K/tháng, phải chi ≥400K/lĩnh vực; tổng chi tối thiểu 3tr/tháng (tháng dương lịch). Hết 31/12/2026 app dừng tính CB thẻ này — cần cập nhật thể lệ Q1/2027 (chọn lại lĩnh vực trên OCTO trước đầu quý)."}];
-      persist();
-    }
-    localStorage.setItem("ct7-seed-cimb-6112-2026q4","1");
-  }catch(e){console.error("seedCimbQ4",e)}
+    if(localStorage.getItem("ct7-seed-cimb-2027q1"))return;
+    const L=[
+      {id:"promo-cimb-6112-2027q1",cardId:"cimb-6112",title:"CIMB Revi — KM Q1/2027 (20% × 5 nhóm)",url:"https://www.cimbbank.com.vn/vi/personal/news-and-promotion/promotion/credit-20pct-cashback-promotion.html",
+        note:"Di chuyển / Siêu thị / Mua sắm online / Du lịch / Dịch vụ định kỳ: 20%, mỗi nhóm tối đa 100K/tháng, phải chi ≥400K/nhóm; tổng chi tối thiểu 3tr/tháng. Ngân sách 200tr, ai chi trước được trước."},
+      {id:"promo-cimb-6379-2027q1",cardId:"cimb-6379",title:"CIMB Revi Preferred — KM Q1/2027 (20% × 5 nhóm)",url:"https://www.cimbbank.com.vn/vi/personal/digital-banking/preferred-banking/revi-cashback-for-preferred-customers.html",
+        note:"Di chuyển / Siêu thị / Mua sắm / Du lịch + 1 nhóm chọn trên OCTO: 20%, mỗi nhóm tối đa 200K/tháng (≥800K/nhóm), tổng chi ≥10tr; từ 50tr: 400K/nhóm (≥2tr/nhóm). Ngân sách 135tr, ai chi trước được trước."}
+    ].filter(x=>ALL_CARDS.find(c=>c.id===x.cardId)&&!(state.promos||[]).some(p=>p.id===x.id)).map(x=>({...x,start:"2027-01-01",end:"2027-03-31"}));
+    if(L.length){state.promos=[...(state.promos||[]),...L];persist()}
+    localStorage.setItem("ct7-seed-cimb-2027q1","1");
+  }catch(e){console.error("seedCimbQ1",e)}
 }
 function seedAgriLocViet(){
   try{
@@ -7386,7 +7386,7 @@ const MCC_LABEL={"0010":"Hãng bay (mã riêng)","0046":"Bán lẻ (mã riêng)"
   "5021":"Nội thất văn phòng","5047":"Thiết bị y tế","5094":"Đá quý, trang sức (sỉ)","5122":"Dược phẩm (sỉ)","5137":"Quần áo (sỉ)","5139":"Giày dép (sỉ)",
   "5200":"Vật liệu nhà cửa","5262":"Chợ / bán hàng online","5300":"Bán buôn tổng hợp","5309":"Duty free","5310":"Cửa hàng giảm giá","5311":"Bách hoá / TTTM","5331":"Cửa hàng tạp hoá giá rẻ","5399":"Hàng hoá tổng hợp",
   "5411":"Siêu thị, tạp hoá","5422":"Thịt, hải sản","5441":"Kẹo, bánh ngọt","5451":"Sữa","5462":"Tiệm bánh","5499":"Thực phẩm khác / cửa hàng tiện lợi",
-  "5541":"Trạm xăng","5542":"Xăng tự động","5611":"Thời trang nam","5621":"Thời trang nữ","5631":"Phụ kiện nữ","5641":"Đồ trẻ em","5651":"Quần áo gia đình","5655":"Đồ thể thao",
+  "5541":"Trạm xăng","5542":"Xăng tự động","5571":"Cửa hàng xe máy","5611":"Thời trang nam","5621":"Thời trang nữ","5631":"Phụ kiện nữ","5641":"Đồ trẻ em","5651":"Quần áo gia đình","5655":"Đồ thể thao",
   "5661":"Giày dép","5681":"Đồ lông thú","5691":"Thời trang nam nữ","5697":"May đo","5698":"Tóc giả","5699":"Phụ kiện thời trang",
   "5722":"Đồ gia dụng","5732":"Điện máy","5811":"Dịch vụ ăn uống (catering)","5812":"Nhà hàng","5813":"Quán bar","5814":"Đồ ăn nhanh / cafe",
   "5912":"Nhà thuốc","5933":"Cầm đồ","5942":"Nhà sách","5944":"Trang sức, đồng hồ","5945":"Đồ chơi","5947":"Quà tặng","5960":"Bảo hiểm (bán trực tiếp)","5975":"Máy trợ thính","5976":"Dụng cụ chỉnh hình","5977":"Mỹ phẩm","5999":"Bán lẻ khác",
@@ -9523,7 +9523,7 @@ function pwaInstall() {
 try{ pwaInstall(); }catch(e){ console.error('pwaInstall',e); }
 try{ seedUobYec(); }catch(e){ console.error('seedUobYec',e); }
 try{ seedAgriLocViet(); }catch(e){ console.error('seedAgriLocViet',e); }
-try{ seedCimbQ4(); }catch(e){ console.error('seedCimbQ4',e); }
+try{ seedCimbQ1(); }catch(e){ console.error('seedCimbQ1',e); }
 try{ seedVtbCashback(); }catch(e){ console.error('seedVtbCashback',e); }
 try{ seedVtbFestival(); }catch(e){ console.error('seedVtbFestival',e); }
 // Nhắc kiểm tra thể lệ 2027 (TCB / BIDV / CIMB / VietinBank hết hạn 31/12/2026) — id cố định → đồng bộ 2 máy không nhân đôi
