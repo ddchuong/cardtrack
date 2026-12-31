@@ -1,6 +1,9 @@
 // Bump this on every deploy so old caches get purged and clients pick up new code.
-const CACHE_NAME='cardtrack-v202612290855';
+const CACHE_NAME='cardtrack-v202612311611';
 const APP_SHELL=['./','./index.html'];
+// Thư viện Supabase (đúng phiên bản khai trong index.html) — kho riêng, không xoá khi lên bản mới
+const LIB_CACHE='cardtrack-lib-1';
+const LIB_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
 
 self.addEventListener('install',function(e){
   e.waitUntil((async function(){
@@ -15,7 +18,7 @@ self.addEventListener('install',function(e){
 
 self.addEventListener('activate',function(e){
   e.waitUntil(caches.keys().then(function(ks){
-    return Promise.all(ks.filter(function(k){return k!==CACHE_NAME}).map(function(k){return caches.delete(k)}));
+    return Promise.all(ks.filter(function(k){return k!==CACHE_NAME&&k!==LIB_CACHE}).map(function(k){return caches.delete(k)}));
   }));
   self.clients.claim();
 });
@@ -27,6 +30,17 @@ self.addEventListener('message',function(e){
 self.addEventListener('fetch',function(e){
   if(e.request.method!=='GET')return;
   var url=new URL(e.request.url);
+  // Thư viện: phiên bản cố định → có trong kho thì dùng ngay, chưa có thì tải rồi cất
+  if(e.request.url===LIB_URL){
+    e.respondWith((async function(){
+      var c=await caches.open(LIB_CACHE),hit=await c.match(LIB_URL);
+      if(hit)return hit;
+      var res=await fetch(e.request);
+      if(res&&res.status===200&&res.type==='cors')e.waitUntil(c.put(LIB_URL,res.clone()));
+      return res;
+    })());
+    return;
+  }
   if(url.origin!==self.location.origin)return;
   // Không can thiệp sw.js (để "Check bản mới" đọc đúng phiên bản trên server)
   if(/\/sw\.js$/.test(url.pathname))return;

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612290855';</script>
+<script>window.CT_BUILD='v202612311611';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -742,7 +742,8 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 #ct-auth-overlay .err{color:#f87171;font-size:13px;text-align:center;min-height:16px}
 #ct-auth-overlay .hint{color:#888;font-size:12px;text-align:center}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- async: KHÔNG chặn hiển thị app khi mạng chậm (ctSync.init tự chờ thư viện). Khoá phiên bản + integrity; sw.js giữ sẵn bản này để mở offline. Đổi phiên bản: sửa cả LIB_URL trong sw.js -->
+<script async crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -917,7 +918,7 @@ let ALL_CARDS=[
     ],
     minSpend:0,
     sharedMaxCashback:1000000,
-    note:"Thể lệ 27/08/2026–31/12/2027: Ăn uống / Giải trí & Fitness / Di chuyển & đặt đồ ăn (Be, Grab, ShopeeFood; đồ ăn nhanh 5814 tính vào nhóm này) mỗi nhóm 15% tối đa 500K, tổng tối đa 1tr/kỳ sao kê (27→26). Không cần chi tiêu tối thiểu. CB vào tài khoản hoàn tiền trên VPBank NEO, chuyển về thẻ khi ≥500K, hạn 24 tháng. Không tính: ví điện tử, nạp tiền, rút tiền, trả góp, phí/lãi.",
+    note:"Thể lệ 27/08/2026–31/12/2027: Ăn uống / Giải trí & Fitness / Di chuyển & đặt đồ ăn (4121, 5814) mỗi nhóm 15% tối đa 500K, tổng tối đa 1tr/kỳ sao kê (27→26). VPBank xếp nhóm theo MCC thực tế, không theo tên: ShopeeFood (5812) vào Ăn uống; quán chạy mã 5814 vào Di chuyển & đặt đồ ăn. Không cần chi tiêu tối thiểu. CB vào tài khoản hoàn tiền trên VPBank NEO, chuyển về thẻ khi ≥500K, hạn 24 tháng. Không tính: ví điện tử, nạp tiền, rút tiền, trả góp, phí/lãi.",
     annualFee:399000,
     afNext:"2027-09",
     afWaive:"Miễn nếu chi ≥80tr/năm; nếu không charge 399K vào Tháng 9/2027"},
@@ -1382,7 +1383,8 @@ const NET_ICONS={Visa:"VISA",MC:"MC",JCB:"JCB",Amex:"AMEX",Napas:"NAPAS"};
 const MONTHS_VI=["Th1","Th2","Th3","Th4","Th5","Th6","Th7","Th8","Th9","Th10","Th11","Th12"];
 
 // ═══ HELPERS ═══
-const fmt=n=>new Intl.NumberFormat("vi-VN").format(Math.round(n));
+const _nfVN=new Intl.NumberFormat("vi-VN");   // tạo 1 lần (tạo mới mỗi lần gọi rất chậm)
+const fmt=n=>_nfVN.format(Math.round(n));
 const NBSP="\u202F";   // narrow no-break space — NBSP full-width trong JetBrains Mono trông rời rạc
 // fmtK: sàn ở 10K (dưới đó hiện đủ số — 1.500₫ không được thành "2K"), luôn dùng NBSP trước đơn vị
 const fmtK=n=>{
@@ -7522,8 +7524,13 @@ function cardCatMccs(card,cat){
     return byNote?byNote===cat:mccCatCandidates(r.mcc,[]).includes(cat);
   }).map(r=>String(r.mcc));
   if(mine.length)return {src:"card",mccs:mine};
-  const gen=[];for(let n=1;n<=9999;n++)if(mccCatCandidates(n,[]).includes(cat))gen.push(String(n).padStart(4,"0"));
-  return {src:"generic",mccs:gen};
+  return {src:"generic",mccs:genericCatMccs(cat)};
+}
+// MCC chung của từng lĩnh vực: bảng cố định → quét 1–9999 đúng 1 lần
+let _genMcc=null;
+function genericCatMccs(cat){
+  if(!_genMcc){_genMcc=new Map();for(let n=1;n<=9999;n++)mccCatCandidates(n,[]).forEach(c=>{if(!_genMcc.has(c))_genMcc.set(c,[]);_genMcc.get(c).push(String(n).padStart(4,"0"))})}
+  return [...(_genMcc.get(cat)||[])];
 }
 // ═══ GD TỪ EMAIL (Google Apps Script trong Gmail → Supabase txn_inbox → duyệt trong app) ═══
 // Script tools/gmail_cardtrack_ingest.gs đọc thư báo GD, gọi RPC ingest_txns (mã kết nối riêng) → bảng txn_inbox (pending).
@@ -8086,7 +8093,7 @@ function applyCatByMcc(){
   try{
     const tx=state.transactions||[],ar=state.txnArchive||[];
     let rs="";try{rs=String((window.ctRef&&ctRef.getRates?ctRef.getRates():[]).length)}catch{}
-    const sig=tx.length+"|"+ar.length+"|"+(tx[0]&&tx[0].id||"")+"|"+rs;
+    const sig=tx.length+"|"+ar.length+"|"+(tx[0]&&tx[0].id||"")+"|"+rs+"|"+ALL_CARDS.filter(c=>(c.cashbackCategories||[]).some(x=>x.onlyShops)).length;   // cấu hình thẻ mới từ cloud → quét lại
     if(sig===_catMccSig)return;_catMccSig=sig;
     const from=toLocalDateStr(new Date(Date.now()-183*864e5));let n=0;
     [tx,ar].forEach(list=>list.forEach(t=>{if(!t||(t.date||"")<from||t.catLock)return;
@@ -8902,6 +8909,7 @@ async function selectAllRows(client,table,cols,order){
         toast("☁️ Đã đồng bộ lần đầu");
       }catch(e){setStatus("error:"+((e&&e.message)||e));log("mig err",e);return}
     }
+    try{if(_docs.status==="auth"){_docs.status="";_docs.fetched=false}}catch{}   // mở mục BH trước khi đăng nhập xong → tải lại
     autoSync();
     try{window.ctRef&&window.ctRef.autoSync()}catch(e){log("ref autoSync err",e)}
     try{window.bgRender&&bgRender()}catch{}
@@ -9000,8 +9008,9 @@ async function selectAllRows(client,table,cols,order){
     render();
   }
 
+  let _initTry=0;
   async function init(){
-    const c=ensureClient();if(!c){setTimeout(init,500);return}
+    const c=ensureClient();if(!c){setTimeout(init,_initTry++<50?100:1000);return}   // chờ thư viện Supabase (tải nền)
     try{const {data}=await c.auth.getSession();session=data.session||null}catch{}
     if(session){autoSync()}
     renderOverlay();
@@ -9037,10 +9046,17 @@ async function selectAllRows(client,table,cols,order){
   // ══════════════════════════════════════════════════════════════
   const REF_KEYS={cards:"ct7-ref-cards",shops:"ct7-ref-shops",rates:"ct7-ref-rates",last:"ct7-ref-last"};
   function refLog(){try{console.log.apply(console,["[ctRef]"].concat([].slice.call(arguments)))}catch{}}
-  function refRead(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null}}
-  function refWrite(k,v){if(k===REF_KEYS.shops)_shopIdx=null;try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+  // Giữ bản đã đọc trong bộ nhớ: trước đây mỗi lần tra MCC lại JSON.parse cả bảng ~2.900 dòng (hàng chục lần lúc mở app).
+  // Dữ liệu trả về CHỈ ĐỌC (không sửa trực tiếp). Đổi khi refWrite hoặc khi tab khác ghi.
+  const _refMem=new Map();
+  function refParse(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch{return null}}
+  function refRead(k){if(!_refMem.has(k)){const v=refParse(k);if(v==null)return v;_refMem.set(k,v)}return _refMem.get(k)}
+  function refForget(k){_refMem.delete(k);if(k===REF_KEYS.shops){_shopIdx=null;_shopHit.clear()}}
+  // Trả true nếu nội dung thật sự đổi
+  function refWrite(k,v){const js=JSON.stringify(v);if(localStorage.getItem(k)===js)return false;refForget(k);try{localStorage.setItem(k,js)}catch{_refMem.set(k,v)}return true}
+  try{window.addEventListener("storage",e=>{if(!e.key)Object.values(REF_KEYS).forEach(refForget);else if(Object.values(REF_KEYS).includes(e.key))refForget(e.key)})}catch{}
   // Bảng tra shop theo tên/alias (chuẩn hoá bỏ dấu, hoa-thường, khoảng trắng thừa). Thứ tự = thứ tự kho → shop đứng trước thắng (giống .find cũ).
-  let _shopIdx=null;
+  let _shopIdx=null;const _shopHit=new Map();   // _shopHit: tên đã tra → shop
   function _refNv(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/g,"d").replace(/\s+/g," ").trim()}
   function _refShopIdx(){
     if(_shopIdx)return _shopIdx;
@@ -9112,15 +9128,15 @@ async function selectAllRows(client,table,cols,order){
       if(rc.error){refLog("err cards",rc.error);return false}
       if(rs.error){refLog("err shops",rs.error);return false}
       if(rr.error){refLog("err rates",rr.error);return false}
-      refWrite(REF_KEYS.cards,rc.data||[]);
-      refWrite(REF_KEYS.shops,rs.data||[]);
-      refWrite(REF_KEYS.rates,rr.data||[]);
+      const chg=[refWrite(REF_KEYS.cards,rc.data||[]),refWrite(REF_KEYS.shops,rs.data||[]),refWrite(REF_KEYS.rates,rr.data||[])].some(Boolean);
       localStorage.setItem(REF_KEYS.last,new Date().toISOString());
       refLog("pulled",(rc.data||[]).length,"cards,",(rs.data||[]).length,"shops,",(rr.data||[]).length,"rates");
       // Merge cloud-only cards into ALL_CARDS so the app sees them everywhere.
       try{mergeCloudCards(rc.data||[])}catch(e){refLog("merge err",e)}
-      try{window.dispatchEvent(new CustomEvent("ct7-ref-change"))}catch{}
-      try{window.bgRender&&bgRender()}catch{}
+      if(chg){   // không có gì mới → khỏi vẽ lại
+        try{window.dispatchEvent(new CustomEvent("ct7-ref-change"))}catch{}
+        try{window.bgRender&&bgRender()}catch{}
+      }
       return true;
     }catch(e){refLog("err",e);return false}
   }
@@ -9141,7 +9157,7 @@ async function selectAllRows(client,table,cols,order){
 
   // On module load, merge whatever's already cached — so ALL_CARDS is populated before first pull.
   // Merge NGAY (đồng bộ) trước render đầu tiên — trước đây chờ 50ms nên purgeOldTxns chạy khi thẻ cloud-only chưa có
-  try{const cached=refRead(REF_KEYS.cards);if(cached&&cached.length){try{mergeCloudCards(cached)}catch{};setTimeout(()=>{try{window.bgRender&&bgRender()}catch{}},50)}}catch{}
+  try{const cached=refParse(REF_KEYS.cards);if(cached&&cached.length)mergeCloudCards(cached)}catch{}   // render() đầu tiên chạy SAU đoạn này nên không cần vẽ lại
 
   // Insert 1 shop mới do user thêm vào ref_shops (shared). Sau khi insert thành công
   // → refPull() để cache local có shop mới. Cần đã đăng nhập & online.
@@ -9216,7 +9232,9 @@ async function selectAllRows(client,table,cols,order){
     // Khớp tên/alias KHÔNG phân biệt dấu, hoa-thường, khoảng trắng thừa (gõ "a chau" vẫn ra MCC của "Nhà thuốc Á Châu"/"Á Châu")
     // Dùng bảng tra dựng sẵn (Map tên/alias đã chuẩn hoá → shop): trước đây MỖI lần gọi đều parse lại cả
     // kho shop từ localStorage + chuẩn hoá mọi tên → tính CB (gọi txMcc cho từng GD) chậm vài giây.
-    shopByName:(name)=>{const n=_refNv(name);if(!n)return undefined;const ix=_refShopIdx();return ix.get(n)||ix.get("c:"+n.replace(/[^a-z0-9]/g,""))},
+    shopByName:(name)=>{const k0=String(name||"");if(_shopHit.has(k0))return _shopHit.get(k0);
+      const n=_refNv(k0);if(!n)return undefined;const ix=_refShopIdx(),hit=ix.get(n)||ix.get("c:"+n.replace(/[^a-z0-9]/g,""));
+      if(_shopHit.size>5000)_shopHit.clear();_shopHit.set(k0,hit);return hit},
     hasSession:()=>!!session,
     addShop:refAddShop,
     lastSync:()=>localStorage.getItem(REF_KEYS.last),
