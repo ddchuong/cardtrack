@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="CardTrack">
 <meta name="theme-color" content="#07090f">
 <title>CardTrack v11</title>
-<script>window.CT_BUILD='v202612311611';</script>
+<script>window.CT_BUILD='v202612311627';</script>
 <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgMTgwIj48cmVjdCB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgcng9IjQwIiBmaWxsPSIjMDgwYzE0Ii8+PHRleHQgeD0iOTAiIHk9IjEwNSIgZm9udC1zaXplPSI3MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzYwYTVmYSI+4peIPC90ZXh0Pjwvc3ZnPg==">
 <!-- Google Fonts đã được inline offline qua @font-face base64 trong <style> (Phase 5/pwa). Bỏ link blocking để chạy được khi mất mạng. -->
 <style>
@@ -845,20 +845,6 @@ let ALL_CARDS=[
     pickDefault:["Ẩm thực"],
     pickHint:"chọn 1 nhóm trên app MSB, đổi có hiệu lực từ kỳ sau"},
 
-  // ── MSB Visa Online (2 cards, stmtDay=25, dueDay=10) ──
-  {id:"msb-1712",name:"MSB Visa Online (T)",network:"Visa",last4:"1712",cardNum:"402215****1712",stmtDay:25,dueDay:10,color:"#EB5B21",
-    cashbackCategories:[
-      {"category":"Online","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Shopee / Lazada / Tiktok Shop"},
-      {"category":"Giải trí","rate":0.1,"maxCashback":300000,"maxSpend":3000000,"label":"Vé xem phim online (CGV, BHD, Galaxy, Lotte, Beta, Cinestar)"}
-    ],
-    minSpend:3000000,
-    note:"Hoàn 10% khi mua trên Shopee/Lazada/Tiktok Shop và vé xem phim online (CGV, BHD, Galaxy, Lotte, Beta, Cinestar) — xét theo TÊN đơn vị, không theo MCC. Chi tiêu tối thiểu 3tr/kỳ sao kê (gồm thẻ phụ); tối đa 300K/kỳ. Đổi điểm từ 300K. Không tính: trả góp, rút tiền, hoàn/huỷ.",
-    annualFee:399000,
-    afNext:"2027-04",
-    afWaive:"60tr/năm",
-    sharedMaxCashback:300000,
-    sharedCats:["Online","Giải trí"]},
-
   // ── TCB Everyday (calendar month cycle, minTxn 200K) ──
   {id:"tcb-7929",name:"TCB Everyday (C)",network:"Visa",last4:"7929",cardNum:"403280****7929",stmtDay:20,dueDay:4,color:"#C8102E",
     cashbackCategories:[
@@ -1317,11 +1303,11 @@ const SHOP_CARD_MAP=[
   {shop:"WarningZone",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   {shop:"Wrap n Roll",category:"Ẩm thực",cardIds:["msb-0691","msb-4232","hdb-4497","tcb-6661","shinhan-2647","hsbc-3008"]},
   // ── Online ──
-  {shop:"Adidas Online",category:"Online",cardIds:["msb-1712","tcb-5166","tcb-7929","tcb-6661","bidv-1768"]},
-  {shop:"Hóa đơn (Shopee)",category:"Online",cardIds:["msb-1712","bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
-  {shop:"Lazada",category:"Online",cardIds:["msb-1712","tcb-5166","tcb-7929","tcb-6661","bidv-1768"]},
-  {shop:"Shopee",category:"Online",cardIds:["msb-1712","tcb-5166","tcb-7929","tcb-6661","bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
-  {shop:"Tiktok",category:"Online",cardIds:["msb-1712","tcb-6661","bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
+  {shop:"Adidas Online",category:"Online",cardIds:["tcb-5166","tcb-7929","tcb-6661","bidv-1768"]},
+  {shop:"Hóa đơn (Shopee)",category:"Online",cardIds:["bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
+  {shop:"Lazada",category:"Online",cardIds:["tcb-5166","tcb-7929","tcb-6661","bidv-1768"]},
+  {shop:"Shopee",category:"Online",cardIds:["tcb-5166","tcb-7929","tcb-6661","bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
+  {shop:"Tiktok",category:"Online",cardIds:["tcb-6661","bidv-1768"],cardCats:{"bidv-1768":"Online Shopee/Tiktok"}},
   // ── Thời trang ──
   // Adidas ra MCC 5941 (đồ thể thao) — TCB xác nhận Spark tính Thời trang; HSBC/SHB/BIDV Well-Being không có 5941 trong nhóm Thời trang
   {shop:"Adidas",category:"Thời trang",cardIds:["tcb-6661"],aliases:["ADIDAS BCS","Adidas Crescent","ADIDAS VIETNAM"]},
