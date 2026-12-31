@@ -308,20 +308,8 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 .dup{background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;padding:10px;margin:-6px -2px;border-radius:8px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .dup:active{color:var(--accent);background:var(--accentBg)}
 .paid-btn{min-height:44px;display:inline-flex;align-items:center;background:var(--greenBg);border:1px solid var(--greenBorder);color:var(--green);border-radius:7px;padding:5px 9px;font-size:12px;font-weight:800;font-family:var(--font-body);cursor:pointer;flex-shrink:0}
-.ics-bar{margin-bottom:12px}
 .ics-btn{min-height:44px;width:100%;background:var(--accentBg);border:1.5px solid var(--accentBorder);color:var(--accent);border-radius:var(--radius-sm);padding:11px;font-size:14px;font-weight:800;cursor:pointer;transition:all .15s}
 .ics-btn:active{transform:scale(.98)}
-.ics-hint{font-size:11px;color:var(--text3);font-family:var(--font-body);margin-top:5px;text-align:center}
-.cal-picker{background:var(--card-bg);border:1.5px solid var(--accentBorder);border-radius:var(--radius);padding:11px;margin-bottom:12px;box-shadow:var(--shadow)}
-.cal-picker-head{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:14px;margin-bottom:9px}
-.cal-x{background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:2px 6px}
-.cal-pick-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;cursor:pointer;background:var(--bg3);transition:all .12s}
-.cal-pick-row.on{border-color:var(--accentBorder);background:var(--accentBg)}
-.cal-added{font-size:11px;color:var(--green);margin-left:6px;font-family:var(--font-body)}
-.cal-banner{display:flex;align-items:center;gap:10px;background:var(--accentBg);border:1.5px solid var(--accentBorder);border-radius:var(--radius-sm);padding:10px 11px;margin-bottom:12px;animation:fadeSlide .22s ease}
-.cal-banner-btn{min-height:44px;background:var(--accent);color:#fff;border:none;border-radius:7px;padding:7px 13px;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0}
-.cal-banner-btn:active{transform:scale(.95)}
-.cal-banner-x{min-width:44px;min-height:44px;background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;padding:2px 4px;flex-shrink:0}
 .paid-btn:active{transform:scale(.95)}
 
 /* Member tier selector (VIB MAX) */
@@ -349,8 +337,6 @@ select{flex:1;min-width:0;appearance:none;background-image:url("data:image/svg+x
 .ptn-days{font-weight:800;color:var(--text3)}
 .ptn-days.hot{color:var(--warn)}
 .ptn-waive{font-size:12px;color:var(--text2);margin-top:4px}
-.ptn-cal-btn{min-height:44px;margin-top:8px;width:100%;background:var(--accentBg);border:1px solid var(--accentBorder);color:var(--accent);border-radius:7px;padding:7px;font-size:12px;font-weight:800;cursor:pointer}
-.ptn-cal-btn:active{transform:scale(.98)}
 .ptn-cyc-head{font-size:12px;font-weight:700;color:var(--text2);font-family:var(--font-body);letter-spacing:.2px;margin:14px 0 7px}
 .ptn-cyc-row{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .ptn-cyc-lbl{width:64px;flex-shrink:0;font-size:13px;font-weight:700;font-family:var(--font-mono);color:var(--text2)}
@@ -2519,7 +2505,6 @@ let state={
   noEvt:load("ct7-noevt",[]),
   calAdded:load("ct7-caladded",[]),   // keys of events already added to iPhone Calendar
   calDismiss:load("ct7-caldismiss",""),// dismissed pending-signature for the reminder banner
-  calPicker:false,calPick:[],          // transient: calendar-add picker state
   afSpend:load("ct7-afspend",{}),      // {cardId:{"YYYY-MM":amount}} — chi tiêu từng kỳ để free PTN
   ptnCardId:null,                      // transient: PTN detail view
   memberTier:load("ct7-membertier",{}),// {cardId:tierKey} — hạng hội viên hiện tại (VIB MAX)
@@ -3374,7 +3359,6 @@ function render(){
     content.appendChild(renderOnboarding());
     app.appendChild(content);content.scrollTop=targetScroll;return;
   }
-  if(showCalBanner())content.appendChild(renderCalBanner());
   switch(state.tab){
     case"home":content.appendChild(state.detailCardId?renderCardDetail():renderHomeTab());break;
     case"advice":content.appendChild(renderAdviceTab());if(docsOpen())content.style.overflow="hidden";break;   // BH: chỉ tài liệu tự cuộn (1 thanh cuộn)
@@ -3424,7 +3408,7 @@ function goTab(key){buzz(8);_evBack=false;if(key==="advice")_plMode="mcc";setSta
 function renderTabBar(){
   const bar=h("nav",{className:"tab-bar","aria-label":"Điều hướng chính"});
   TABS.forEach(t=>{
-    const uc=t.key==="alerts"?(urgentCount()+pendingCalEvents().length+afRiskCount()):0;
+    const uc=t.key==="alerts"?(urgentCount()+afRiskCount()):0;
     bar.appendChild(h("button",{className:"tab-btn"+(state.tab===t.key?" active":""),
         "aria-current":state.tab===t.key?"page":undefined,onClick:()=>goTab(t.key)},
       h("span",{className:"ico",style:{position:"relative"}},t.icon,uc>0?h("span",{className:"tab-dot"}):null),
@@ -3717,110 +3701,20 @@ function renderShopRec(cid,category,isSel,isBest,shopName){
 // ═══ TXN TAB ═══
 
 // ═══ CASHBACK HISTORY (GD tab → Lịch sử CB) ═══
-// ═══ ICS / iPhone Calendar export (single events + per-event "đã thêm" flag) ═══
-// Mỗi event có 1 key ổn định (auto: dueKey = cardId|date; thủ công: e.id). Đã add vào Lịch
-// → key nằm trong state.calAdded (Y). Event add vào Lịch là ĐƠN LẺ, không lặp. Thẻ đổi/bị bỏ
-// thì tháng sau không sinh nhắc mới → không trùng, không cần gỡ tay.
 function _p2(n){return String(n).padStart(2,"0")}
-function icsEsc(s){return String(s==null?"":s).replace(/([,;\\])/g,"\\$1").replace(/\r?\n/g,"\\n")}
-function icsStamp(){const d=new Date();return d.getUTCFullYear()+_p2(d.getUTCMonth()+1)+_p2(d.getUTCDate())+"T"+_p2(d.getUTCHours())+_p2(d.getUTCMinutes())+_p2(d.getUTCSeconds())+"Z"}
-function icsLocal(d,hh,mm){return d.getFullYear()+_p2(d.getMonth()+1)+_p2(d.getDate())+"T"+_p2(hh)+_p2(mm)+"00"}
 function evKeyOf(e){return e.dueKey||e.id}
-function isCalAdded(e){return (state.calAdded||[]).includes(evKeyOf(e))}
 // All current events (auto within 14d + future manual), normalized, with .key/.isAuto
 function allEvents(){
   const auto=getAutoEvents(),man=manualEvents();
   return [...auto,...man].map(e=>({...e,key:evKeyOf(e)})).sort((a,b)=>a.date.localeCompare(b.date));
 }
-function pendingCalEvents(){return allEvents().filter(e=>!isCalAdded(e))}
-// Build a single-occurrence VCALENDAR from a list of normalized event objects
-function buildICS(list){
-  const ds=icsStamp();
-  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//CardTrack//VN//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","X-WR-CALNAME:CardTrack"];
-  list.forEach(e=>{
-    const d=parseLocalDate(e.date),icon=e.isAuto?"💳 ":"🔔 ",days=Math.round((parseLocalDate(evEndOf(e))-d)/864e5)+1;   // nhiều ngày → lặp mỗi ngày, báo đúng 9h
-    L.push("BEGIN:VEVENT","UID:cardtrack-"+e.key.replace(/[^\w|-]/g,"")+"@cardtrack","DTSTAMP:"+ds,
-      "DTSTART:"+icsLocal(d,9,0),"DTEND:"+icsLocal(d,9,30),
-      ...(days>1?["RRULE:FREQ=DAILY;COUNT="+days]:[]),
-      "SUMMARY:"+icsEsc(icon+(e.title||"CardTrack")),
-      "DESCRIPTION:"+icsEsc(e.sub||""),
-      "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(e.title||"Nhắc"),days>1?"TRIGGER:PT0S":"TRIGGER:-P1D","END:VALARM",
-      "END:VEVENT");
-  });
-  L.push("END:VCALENDAR");
-  return L.join("\r\n");
-}
-// Trigger .ics download for `list`, then mark those keys as added
-function downloadICS(list){
-  if(!list.length){showToast("Không có event nào để thêm");return}
-  try{
-    const blob=new Blob([buildICS(list)],{type:"text/calendar;charset=utf-8"});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");a.href=url;a.download="cardtrack-events.ics";
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1500);
-    state.calAdded=[...new Set([...(state.calAdded||[]),...list.map(e=>e.key)])];
-    persist();showToast(`📅 Đã tạo .ics (${list.length}) — mở bằng Safari để thêm vào Lịch`);
-  }catch(err){showToast("⚠ Không tạo được file .ics")}
-}
-// Open the picker: pre-select all pending events
-function openCalPicker(){const p=pendingCalEvents();setState({calPicker:true,calPick:p.map(e=>e.key)})}
-function toggleCalPick(key){const s=new Set(state.calPick||[]);s.has(key)?s.delete(key):s.add(key);setState({calPick:[...s]})}
-function confirmCalPicker(){
-  const pick=new Set(state.calPick||[]);
-  const list=pendingCalEvents().filter(e=>pick.has(e.key));
-  downloadICS(list);
-  setState({calPicker:false,calPick:[]});
-}
-// Add ONE event immediately (used when creating a manual event and user says yes)
-function addOneToCal(e){downloadICS([{...e,key:evKeyOf(e)}])}
-// Reminder banner: nudge user to add pending events (e.g. new cycle at start of month).
-// Signature = pending keys; dismiss stores it, so a new due next month re-shows the banner.
-function pendingSig(){return pendingCalEvents().map(e=>e.key).sort().join(",")}
-function showCalBanner(){
-  if(state.calDismiss==="off")return false;                       // đã bấm ✕ → không hiện nữa
-  if(state.tab==="alerts"||!pendingCalEvents().length||state.calDismiss===pendingSig())return false;
-  try{                                                             // tự ẩn sau 7 ngày kể từ lần đầu hiện
-    let f=localStorage.getItem("ct7-calbanner-first");
-    if(!f){f=String(Date.now());localStorage.setItem("ct7-calbanner-first",f)}
-    if(Date.now()-(+f)>7*864e5)return false;
-  }catch{}
-  return true;
-}
-function renderCalBanner(){
-  // Gọn: 1 dòng link nhỏ thay cho banner to
-  const n=pendingCalEvents().length;
-  return h("div",{style:{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:"8px",margin:"0 0 8px",fontSize:"12px"}},
-    h("button",{style:{background:"none",border:"none",padding:"2px 0",color:"var(--accent)",fontSize:"12px",fontWeight:"600",cursor:"pointer",textDecoration:"underline"},
-      onClick:()=>{buzz(8);_alView="all";setState({tab:"alerts",detailCardId:null,ptnCardId:null,calPicker:true,calPick:pendingCalEvents().map(e=>e.key)})}},`🗓️ ${n} nhắc chưa thêm vào Lịch iPhone`),
-    h("button",{"aria-label":"Ẩn vĩnh viễn",style:{background:"none",border:"none",padding:"2px 4px",color:"var(--text3)",fontSize:"13px",cursor:"pointer"},
-      onClick:()=>{buzz(6);setState({calDismiss:"off"});showToast("Đã ẩn — vẫn thêm vào Lịch được ở tab Nhắc")}},"✕"));
-}
-
 // ═══ EVENTS TAB ═══
-// Picker: chọn các event (flag N) để thêm vào Lịch; đã thêm sẽ không hiện lại
-function renderCalPicker(){
-  const pend=pendingCalEvents(),sel=new Set(state.calPick||[]);
-  const box=h("div",{className:"cal-picker"});
-  box.appendChild(h("div",{className:"cal-picker-head"},h("span",null,"Chọn event thêm vào Lịch"),h("button",{className:"cal-x",onClick:()=>setState({calPicker:false,calPick:[]})},"✕")));
-  if(!pend.length){box.appendChild(h("p",{className:"empty",style:{margin:"10px 0"}},"// tất cả event đã được thêm"));return box}
-  pend.forEach(e=>{
-    const on=sel.has(e.key),d=parseLocalDate(e.date);
-    box.appendChild(h("button",{className:"cal-pick-row"+(on?" on":""),role:"checkbox","aria-checked":on?"true":"false",onClick:()=>toggleCalPick(e.key)},
-      h("div",{className:"chk"+(on?" on":""),style:{"--card-color":e.cardColor||"var(--accent)"}},on?"✓":""),
-      h("div",{style:{flex:1,minWidth:0}},
-        h("div",{style:{fontWeight:700,fontSize:"13px"}},(e.isAuto?"💳 ":"🔔 ")+e.title),
-        h("div",{className:"sel-sub",style:{marginTop:"1px"}},`${d.getDate()}/${d.getMonth()+1}`+(e.sub?" · "+e.sub:"")))));
-  });
-  box.appendChild(h("button",{className:"ics-btn",style:{marginTop:"9px"},onClick:()=>{buzz(12);confirmCalPicker()}},`＋ Thêm ${sel.size} event đã chọn`));
-  return box;
-}
 function renderEvCard(ev,urg,isNext){
-  const d=parseLocalDate(ev.date),dotCls=urg?"urgent":(ev.isAuto?"due":"custom"),added=isCalAdded(ev);
+  const d=parseLocalDate(ev.date),dotCls=urg?"urgent":(ev.isAuto?"due":"custom");
   const el=h("div",{className:`ev-card ${urg?"urgent":"normal"}${urg&&isNext?" next":""}`},
     h("div",{className:`ev-dot ${dotCls}`},h("span",{className:"ev-day"},d.getDate()),h("span",{className:"ev-mon"},MONTHS_VI[d.getMonth()])),
     h("div",{className:"ev-body"},
-      h("div",{className:"ev-title"},ev.title,added?h("span",{className:"cal-added"},"📅✓"):null),
+      h("div",{className:"ev-title"},ev.title),
       ev.sub?h("div",{className:"ev-sub"},ev.sub):null,
       urg?h("span",{className:"ev-urg"},ev.diff===0?"HÔM NAY":ev.diff===1?"NGÀY MAI":`${ev.diff} NGÀY NỮA`):null));
   if(!ev.isAuto)el.appendChild(h("button",{className:"ev-del","aria-label":"Xoá nhắc "+(ev.title||""),onClick:()=>deleteEvent(ev.id)},"✕"));
@@ -3845,8 +3739,7 @@ function renderPTNCard(c,d,hot){
       h("span",null,"📅 "+dstr),
       h("span",{className:"ptn-days"+(hot?" hot":"")},leftStr)),
     c.afWaive?h("div",{className:"ptn-waive"},"Miễn năm sau nếu: "+c.afWaive):null,
-    thr?ptnProgress(spent,thr):null,
-    hot?h("button",{className:"ptn-cal-btn",onClick:e=>{e.stopPropagation();buzz(10);addPTNToCal(c,d)}},"＋ Nhắc vào Lịch iPhone"):null);
+    thr?ptnProgress(spent,thr):null);
   return el;
 }
 // ═══ Màn "Phí thường niên" (tab Nhắc → PTN): mọi thẻ đang theo dõi, sắp theo ngày thu ═══
@@ -3927,11 +3820,6 @@ function ptnProgress(spent,thr){
       h("span",{style:{color:met?"var(--green)":"var(--text2)"}},`Đã chi ${fmtK(spent)} / ${fmtK(thr)}`),
       h("span",{style:{fontWeight:800,color:met?"var(--green)":"var(--warn)"}},met?"✓ Đủ free PTN":`còn ${fmtK(thr-spent)}`)),
     h("div",{className:"bar-track"},h("div",{className:"bar-fill",style:{width:pct+"%",background:met?"var(--green)":"var(--accent)"}})));
-}
-function addPTNToCal(c,d){
-  addOneToCal({id:"af-"+c.id+"-"+toLocalDateStr(d),date:toLocalDateStr(d),
-    title:`Phí thường niên: ${c.name} ${c.cardNum||"****"+c.last4}`,
-    sub:(c.annualFee?money(c.annualFee):"")+(c.afWaive?" · miễn nếu "+c.afWaive:""),isAuto:false});
 }
 // PTN detail: nhập chi tiêu từng kỳ trong năm PTN
 function renderPTNDetail(c){
@@ -4134,9 +4022,7 @@ function renderAddEv(){
     state.events.push(newEv);
     state.addEventDate="";state.addEventEnd="";state.addEventNote="";state.addEventCard="";persist();buzz(18);
     if(_evBack){_evBack=false;_alView="all";state.tab="alerts";state.addMode="txn"}
-    askConfirm({title:"Thêm vào Lịch iPhone?",body:newEv.end?"iPhone sẽ báo lúc 9h sáng mỗi ngày trong khoảng này. Bỏ qua thì nhắc vẫn nằm trong app.":"iPhone sẽ báo lúc 9h sáng hôm trước. Bỏ qua thì nhắc vẫn nằm trong app.",
-      okLabel:"Thêm vào Lịch",cancelLabel:"Chỉ trong app",
-      onOk:()=>addOneToCal(newEv),onCancel:()=>showToast("✓ Đã thêm nhắc (chưa vào Lịch)")});
+    showToast("✓ Đã thêm nhắc");
     render();
   }},"+ Thêm nhắc"));
 
@@ -6215,7 +6101,7 @@ function tx2ActionRow(tx){
 /*@FRAG:schedule*/
 // ═══ FRAGMENT: schedule — tab "Nhắc": + Trả góp 0% (4.5) + Chi tiêu định kỳ (4.8) ═══
 // Sở hữu: renderAlertsTab và mọi hàm al*.
-// Giữ nguyên 4 mục cũ (banner Lịch iPhone, Hôm nay/Tuần này/Sắp tới, Thanh toán sao kê,
+// Giữ nguyên các mục cũ (Hôm nay/Tuần này/Sắp tới, Thanh toán sao kê,
 // Phí thường niên) — chỉ thêm 2 mục mới "Trả góp" và "Chi tiêu định kỳ" + cập nhật hero.
 // LƯU Ý: alStmtOpen/alAfOpen/alDraft đã có sẵn ở nền (let/const top-level, không phải
 // function) nên KHÔNG khai báo lại ở đây — chỉ dùng lại.
@@ -6569,7 +6455,6 @@ function renderAlertsTab(){
   const insList=(state.installments||[]).filter(i=>ids.has(i.cardId));
   const recList=(state.recurring||[]).filter(r=>ids.has(r.cardId));
   const all=allEvents().concat(alUpcomingInsEvents()).sort((a,b)=>a.date.localeCompare(b.date));
-  const pend=pendingCalEvents();
   const cards=selectedCards();
   const promoSec=(typeof promoAlertSection==="function")?promoAlertSection():null;
   const outList=cards.map(c=>({c,o:outstandingOf(c)})).filter(x=>x.o);
@@ -6626,12 +6511,6 @@ function renderAlertsTab(){
     w.appendChild(h("div",{className:"ev-section"},"🏷 Ưu đãi sắp hết hạn"));
     w.appendChild(promoSec);
   }
-
-  // ── Thêm vào Lịch iPhone ──
-  w.appendChild(h("div",{className:"ics-bar"},
-    h("button",{className:"ics-btn",onClick:()=>{buzz(10);openCalPicker()}},`📅 Thêm vào Lịch iPhone${pend.length?` (${pend.length} chờ)`:""}`),
-    h("div",{className:"ics-hint"},pend.length?`${pend.length} event chưa thêm · chọn → xuất .ics → mở bằng Safari để "Add"`:"✓ Mọi event hiện có đã được thêm vào Lịch")));
-  if(state.calPicker)w.appendChild(renderCalPicker());
 
   // ── Hôm nay / Tuần này / Sắp tới — chỉ event gần nhất nhấp nháy ──
   // (kỳ trả góp trong 7 ngày tới đã được gộp vào `all` ở trên, rơi đúng vào "Tuần này")
